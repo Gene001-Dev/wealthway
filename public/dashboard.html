@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dashboard · WealthWay</title>
+<link rel="icon" href="assets/logo.svg">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/dashboard.css">
+<link rel="stylesheet" href="css/app.css">
+<script src="js/theme.js"></script>
+</head>
+<body class="dash-body" data-page="home">
+  <div class="wrap">
+    <!-- Greeting -->
+    <section class="greet">
+      <div class="g-avatar" id="gAvatar">·</div>
+      <div>
+        <div class="g-date" id="gDate"></div>
+        <h1 class="g-hello"><span id="gHello">Hello</span>, <em id="gName"></em></h1>
+      </div>
+    </section>
+
+    <!-- Offer -->
+    <a class="bid" href="#" id="offerBtn">
+      <div class="art">🎁</div>
+      <div><h3>OFFER WINNING</h3><p>Coming in <strong id="countdown">--</strong></p></div>
+      <span class="go"><i data-lucide="chevron-right"></i></span>
+    </a>
+
+    <section id="stats"><div class="skeleton"></div><div class="skeleton"></div></section>
+
+    <!-- Quick actions -->
+    <section class="quick" id="quick">
+      <a href="#" data-action="withdraw"><span style="--c:#1f8f70"><i data-lucide="wallet"></i></span>Withdraw</a>
+      <a href="#" id="qEarn"><span style="--c:#4f46e5"><i data-lucide="sparkles"></i></span>Earn</a>
+      <a href="/earn?cat=affiliate"><span style="--c:#f97316"><i data-lucide="users"></i></span>Team</a>
+      <a href="/earn?cat=history"><span style="--c:#111111"><i data-lucide="history"></i></span>History</a>
+      <a href="/earn?cat=leaderboard"><span style="--c:#1f8f70"><i data-lucide="trophy"></i></span>Ranks</a>
+    </section>
+
+    <!-- Ways to earn -->
+    <div class="sec">
+      <div><div class="eyebrow">Pick a task</div><h2>Start earning</h2></div>
+      <a class="pill" href="#" id="seeAll">See all <i data-lucide="arrow-right"></i></a>
+    </div>
+    <section id="tasks"></section>
+
+    <!-- Partner link -->
+    <div class="sec">
+      <div><div class="eyebrow">Invite &amp; earn</div><h2>Your partner link</h2></div>
+      <a class="pill" href="/earn?cat=affiliate">My team <i data-lucide="arrow-right"></i></a>
+    </div>
+    <section class="panel">
+      <p>Share your link. You earn <b id="commRate">10%</b> of every approved task completed by people you invite.</p>
+      <p class="partner-totals" id="refEarnings"></p>
+      <div class="ref-box"><code id="refLink"></code><button class="copy" data-action="copy-ref"><i data-lucide="copy"></i> Copy</button></div>
+      <div class="share" id="share"></div>
+    </section>
+
+    <!-- Recent activity -->
+    <section class="panel" id="activitySec" style="margin-top:18px">
+      <div class="act-head">
+        <div class="hi"><i data-lucide="history"></i></div>
+        <h3>Recent activity</h3>
+        <a class="pill" href="/earn?cat=history">View all <i data-lucide="arrow-right"></i></a>
+      </div>
+      <div id="activity"></div>
+    </section>
+  </div>
+
+  <div class="modal-scrim" id="modalScrim" role="dialog" aria-modal="true">
+    <div class="modal" id="modal">
+      <div class="mh"><button class="mx" id="modalX" aria-label="Close"><i data-lucide="x"></i></button>
+        <div class="big" id="mIcon"></div><h3 id="mTitle"></h3></div>
+      <div class="mb"><p id="mText"></p><div class="steps" id="mSteps"></div>
+        <div class="btn-row"><button class="btn-primary" id="mOk"></button><button class="btn-ghost" id="mLater">Maybe later</button></div></div>
+    </div>
+  </div>
+
+<script src="js/lucide.min.js"></script>
+<script src="js/api.js"></script>
+<script src="js/app.js"></script>
+<script src="js/dashboard.js"></script>
+<script src="js/popups.js"></script>
+</body>
+</html>

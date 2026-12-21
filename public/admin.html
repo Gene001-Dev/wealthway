@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Admin dashboard · WealthWay</title>
+<link rel="icon" href="assets/logo.svg">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/admin.css">
+<script src="js/theme.js"></script>
+</head>
+<body class="adm">
+  <div class="toast-wrap" id="toasts"></div>
+
+  <aside class="adm-side" id="side">
+    <a class="adm-brand" href="/admin"><img src="assets/logo.svg" alt=""><div><b>WEALTH<em>WAY</em></b><small>Admin dashboard</small></div></a>
+    <nav id="nav">
+      <button data-view="overview" class="on"><i data-lucide="layout-dashboard"></i><span>Overview</span></button>
+      <h6>Approvals</h6>
+      <button data-view="tasks"><i data-lucide="list-checks"></i><span>Task submissions</span><em data-count="pendingSubmissions"></em></button>
+      <button data-view="withdrawals"><i data-lucide="wallet"></i><span>Withdrawals</span><em data-count="pendingWithdrawals"></em></button>
+      <button data-view="accounts"><i data-lucide="user-check"></i><span>New accounts</span><em data-count="pendingUsers"></em></button>
+      <button data-view="loans"><i data-lucide="hand-coins"></i><span>Loan requests</span><em data-count="pendingLoans"></em></button>
+      <h6>Manage</h6>
+      <button data-view="users"><i data-lucide="users"></i><span>Users</span></button>
+      <button data-view="catalog"><i data-lucide="layers"></i><span>Tasks &amp; rewards</span></button>
+      <button data-view="community"><i data-lucide="messages-square"></i><span>Community chat</span></button>
+      <button data-view="settings"><i data-lucide="settings"></i><span>Settings</span></button>
+      <button data-view="audit"><i data-lucide="scroll-text"></i><span>Activity log</span></button>
+    </nav>
+    <div class="adm-side-foot">
+      <a href="/dashboard"><i data-lucide="external-link"></i> View site</a>
+      <button data-theme-toggle aria-label="Toggle theme"><i data-lucide="moon"></i></button>
+      <button id="logout"><i data-lucide="log-out"></i> Log out</button>
+    </div>
+  </aside>
+
+  <div class="adm-main">
+    <header class="adm-top">
+      <button class="adm-menu" id="menuBtn" aria-label="Menu"><i data-lucide="menu"></i></button>
+      <div><small id="crumb">Admin</small><h1 id="title">Overview</h1></div>
+      <div class="adm-me"><span id="meName"></span><span class="avatar" id="meAv">AD</span></div>
+    </header>
+    <main id="view"><div class="skel"></div></main>
+  </div>
+  <div class="adm-scrim" id="scrim"></div>
+
+  <div class="dlg-scrim" id="dlg"><div class="dlg"><h3 id="dlgTitle"></h3><p id="dlgText"></p><div id="dlgBody"></div>
+    <div class="dlg-btns"><button class="btn-ghost" id="dlgNo">Cancel</button><button class="btn-primary" id="dlgYes">OK</button></div></div></div>
+
+<script src="js/lucide.min.js"></script>
+<script src="js/api.js"></script>
+<script src="js/admin.js"></script>
+</body>
+</html>

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Create account · WealthWay</title>
+<link rel="icon" href="assets/logo.svg">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/theme.js"></script>
+</head>
+<body class="auth-body">
+  <div class="toast-wrap" id="toasts"></div>
+
+  <main class="auth-card">
+    <section class="auth-hero">
+      <div class="brand"><img src="assets/logo.svg" alt=""><span>WEALTHWAY</span></div>
+      <button class="theme-btn" data-theme-toggle aria-label="Toggle theme"><i data-lucide="sun"></i></button>
+      <h1>Create account</h1>
+      <p>Join and start earning today.</p>
+    </section>
+
+    <form class="auth-form" id="registerForm" novalidate>
+      <div class="field"><input id="username" type="text" placeholder="Username" autocomplete="username" required></div>
+      <div class="field"><input id="phone" type="tel" placeholder="Phone (07XX XXX XXX)" autocomplete="tel" required></div>
+      <div class="field">
+        <input id="password" type="password" placeholder="Password (min 6 characters)" autocomplete="new-password" required>
+        <button type="button" class="eye" data-eye="password" aria-label="Show password"><i data-lucide="eye"></i></button>
+      </div>
+      <div class="field">
+        <input id="confirm" type="password" placeholder="Confirm password" autocomplete="new-password" required>
+        <button type="button" class="eye" data-eye="confirm" aria-label="Show password"><i data-lucide="eye"></i></button>
+      </div>
+      <div class="field"><input id="ref" type="text" placeholder="Referral username or invite code (optional)"></div>
+      <div class="form-msg" id="msg" role="alert"></div>
+      <div class="row-between">
+        <label class="check"><input type="checkbox" id="terms"> I agree to the terms</label>
+      </div>
+      <button class="btn-primary" type="submit" id="submitBtn">Create account</button>
+      <p class="auth-foot">Already have an account? <a class="link" href="/login">Sign in</a></p>
+    </form>
+  </main>
+
+<script src="js/lucide.min.js"></script>
+<script src="js/api.js"></script>
+<script src="js/auth.js"></script>
+</body>
+</html>

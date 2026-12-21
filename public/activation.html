@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Activate account · WealthWay</title>
+<link rel="icon" href="assets/logo.svg">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/theme.js"></script>
+</head>
+<body class="auth-body">
+  <div class="toast-wrap" id="toasts"></div>
+  <main class="auth-card">
+    <section class="auth-hero">
+      <div class="brand"><img src="assets/logo.svg" alt=""><span>WEALTHWAY</span></div>
+      <button class="theme-btn" data-theme-toggle aria-label="Toggle theme"><i data-lucide="sun"></i></button>
+      <h1>Activate your account</h1>
+      <p>One-time KES 100 activation fee to access your dashboard.</p>
+    </section>
+    <section class="auth-form">
+      <div style="padding:16px;border-radius:14px;background:var(--panel,#f5f7f6);margin-bottom:18px">
+        <div style="font-size:13px;color:var(--muted,#667085)">Account activation</div>
+        <div style="font-size:30px;font-weight:800;margin:4px 0">KES 100</div>
+        <div style="font-size:13px;color:var(--muted,#667085)">Pay securely through M-Pesa STK Push. You must approve the prompt on your phone.</div>
+      </div>
+      <label class="f-lbl" for="payPhone">M-Pesa phone number</label>
+      <div class="field"><input id="payPhone" type="tel" placeholder="07XX XXX XXX" autocomplete="tel" required></div>
+      <div class="form-msg" id="payMsg" role="status"></div>
+      <button class="btn-primary" id="payBtn" type="button">Pay KES 100 and activate</button>
+      <p class="auth-foot" style="margin-top:18px">Already paid? <button class="link" id="checkBtn" type="button" style="background:none;border:0;padding:0;cursor:pointer">Check payment status</button></p>
+      <p class="auth-foot"><a class="link" href="/login" id="logoutLink">Sign out</a></p>
+    </section>
+  </main>
+<script src="js/lucide.min.js"></script>
+<script src="js/api.js"></script>
+<script src="js/activation.js"></script>
+</body>
+</html>
