@@ -55,7 +55,7 @@
     async function payment(st){
       var old=P.querySelector('.wwc-pay-overlay'); if(old) old.remove();
       var modal=document.createElement('div'); modal.className='wwc-pay-overlay';
-      modal.innerHTML='<div class="wwc-pay-modal" role="dialog" aria-modal="true" aria-labelledby="wwcPayTitle"><button type="button" class="wwc-pay-close" aria-label="Close">×</button><span class="wwc-pay-mark"><i data-lucide="smartphone"></i></span><h3 id="wwcPayTitle">Unlock '+esc(st.name)+'</h3><p>Pay once to unlock this student and start a five-minute Swahili practice session.</p><div class="wwc-pay-amount"><small>ONE-TIME STUDENT UNLOCK</small><b>KES 200</b></div><label for="wwcPayPhone">M-Pesa phone number</label><input id="wwcPayPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="07XXXXXXXX" maxlength="13"><small class="wwc-pay-hint">You will receive an STK Push. Enter your M-Pesa PIN on your phone.</small><div class="wwc-pay-actions"><button type="button" class="wwc-pay-cancel">Cancel</button><button type="button" class="wwc-pay-submit">Pay KES 200</button></div><div class="wwc-pay-error" aria-live="polite"></div></div>';
+      modal.innerHTML='<div class="wwc-pay-modal" role="dialog" aria-modal="true" aria-labelledby="wwcPayTitle"><button type="button" class="wwc-pay-close" aria-label="Close">×</button><span class="wwc-pay-mark"><i data-lucide="smartphone"></i></span><h3 id="wwcPayTitle">Unlock '+esc(st.name)+'</h3><p>Pay once to unlock this student and start a five-minute Swahili practice session.</p><div class="wwc-pay-amount"><small>ONE-TIME STUDENT UNLOCK</small><b>KES 200</b></div><label for="wwcPayPhone">M-Pesa phone number</label><input id="wwcPayPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="07XXXXXXXX" maxlength="13"><small class="wwc-pay-hint">The M-Pesa prompt includes a KES 6 transaction charge. Enter your M-Pesa PIN on your phone.</small><div class="wwc-pay-actions"><button type="button" class="wwc-pay-cancel">Cancel</button><button type="button" class="wwc-pay-submit">Pay KES 200</button></div><div class="wwc-pay-error" aria-live="polite"></div></div>';
       P.appendChild(modal); done();
       function close(){modal.remove();}
       modal.querySelector('.wwc-pay-close').onclick=close; modal.querySelector('.wwc-pay-cancel').onclick=close;
@@ -67,7 +67,7 @@
         try{
           var started=await WW.api('/payments/start',{body:{kind:'connect_student',itemId:st.id,itemName:st.name,phone:phone}});
           if(started.alreadyPaid){st.unlocked=true;close();render();return;}
-          modal.querySelector('.wwc-pay-modal').innerHTML='<span class="wwc-pay-mark"><i data-lucide="smartphone"></i></span><h3>Check your phone</h3><p>'+(esc(started.displayText||'Enter your M-Pesa PIN to complete the payment.'))+'</p><div class="wwc-pay-amount"><small>PAYMENT REQUEST</small><b>KES 200</b></div><p class="wwc-pay-hint">Keep this page open while we confirm your payment. Your student will unlock only after M-Pesa confirms payment.</p><button type="button" class="wwc-pay-cancel">Close</button><div class="wwc-pay-error" aria-live="polite"></div>';
+          modal.querySelector('.wwc-pay-modal').innerHTML='<span class="wwc-pay-mark"><i data-lucide="smartphone"></i></span><h3>Check your phone</h3><p>'+(esc(started.displayText||'Enter your M-Pesa PIN to complete the payment.'))+'</p><div class="wwc-pay-amount"><small>PAYMENT REQUEST</small><b>KES 200</b></div><p class="wwc-pay-hint">The M-Pesa prompt requests KES 206 (KES 200 service price plus KES 6 transaction charge). Keep this page open; your student unlocks only after PayHero confirms payment.</p><button type="button" class="wwc-pay-cancel">Close</button><div class="wwc-pay-error" aria-live="polite"></div>';
           done();modal.querySelector('.wwc-pay-cancel').onclick=close;
           var attempts=0,timer=setInterval(async function(){
             attempts++;
@@ -222,28 +222,144 @@
       '<div class="sec sm" id="lnGridTop"><h3><i data-lucide="layout-grid"></i> Choose your amount</h3><span>Est. at ' + RATE + '% · ' + MONTHS + ' months</span></div>' +
       '<section class="ln-grid">' + amounts.map(function(a){
         var t = tierOf(a), p = plan(a, RATE, MONTHS, 0), fill = Math.round((a - 5000) / 25000 * 100);
-        return '<button class="ln-amt" data-amt="' + a + '" style="--c:' + t.color + ';--bg:' + t.bg + '"><div class="la-top"><em>' + t.name + '</em><i data-lucide="calculator"></i></div>' +
+        return '<article class="ln-amt" style="--c:' + t.color + ';--bg:' + t.bg + '"><div class="la-top"><em>' + t.name + '</em><i data-lucide="calculator"></i></div>' +
           '<small>Loan</small><b>KES ' + WW.kes0(a) + '</b><span class="la-bar"><i style="width:' + Math.max(6, fill) + '%"></i></span>' +
-          '<small>About KES ' + WW.kes0(Math.round(p.pay)) + '/month</small><span class="la-btn"><i data-lucide="file-text"></i> Repayment plan</span></button>';
+          '<small>About KES ' + WW.kes0(Math.round(p.pay)) + '/month</small><small class="ln-fee">Unlock fee (10%): KES ' + WW.kes0(Math.round(a * 0.10)) + '</small>' +
+          '<button type="button" class="la-btn" data-unlock-amt="' + a + '"><i data-lucide="lock"></i> Unlock with M-Pesa</button>' +
+          '<button type="button" class="la-plan" data-plan-amt="' + a + '">View repayment plan</button></article>';
       }).join('') + '</section>' +
       '';
-    var gate = document.createElement('section'); gate.className = 'panel'; gate.id = 'loanGate'; gate.innerHTML = '<h3><i data-lucide="lock"></i> Loan access</h3><p>Pay a one-time KES 100 activation fee to unlock loan requests. Every request is reviewed and approved by the WealthWay admin before it can proceed.</p><label class="f-lbl">M-Pesa phone number</label><input class="inp" id="loanPhone" placeholder="07XX XXX XXX"><button class="btn-primary" id="loanUnlock">Pay KES 100 to unlock loans</button><div class="form-msg" id="loanMsg"></div><div id="loanApply"></div>';
-    P.insertBefore(gate, P.firstChild.nextSibling); done();
-    (async function(){
-      var msg = gate.querySelector('#loanMsg'), apply = gate.querySelector('#loanApply');
-      async function refresh(){
-        var state = await WW.api('/loans');
-        if (state.unlocked) {
-          gate.querySelector('#loanUnlock').hidden = true; gate.querySelector('#loanPhone').hidden = true;
-          apply.innerHTML = '<h3>Request a loan</h3><p class="f-note">Your request will remain pending until an admin reviews it. Approval does not mean money has already been disbursed.</p><label class="f-lbl">Loan amount (KES)</label><select class="inp" id="loanAmount">' + amounts.map(function(a){ return '<option value="'+a+'">KES '+WW.kes0(a)+'</option>'; }).join('') + '</select><label class="f-lbl">Repayment period</label><select class="inp" id="loanMonths"><option value="3">3 months</option><option value="6" selected>6 months</option><option value="9">9 months</option><option value="12">12 months</option><option value="18">18 months</option><option value="24">24 months</option></select><label class="f-lbl">Purpose of the loan</label><textarea class="inp" id="loanPurpose" rows="3" placeholder="Briefly explain why you need the loan"></textarea><button class="btn-primary" id="loanRequestBtn">Submit loan request</button><div class="form-msg" id="loanRequestMsg"></div><h3 style="margin-top:20px">My loan requests</h3>' + (state.requests.length ? state.requests.map(function(x){ return '<div class="act-row"><div><b>KES '+WW.kes0(x.amount)+'</b><small>'+x.months+' months · '+esc(x.purpose)+'</small></div><span class="pill-s '+x.status+'">'+x.status+'</span></div>'; }).join('') : '<p class="f-note">You have not submitted a loan request yet.</p>');
-          var rb = apply.querySelector('#loanRequestBtn'); rb.onclick = async function(){ var rm=apply.querySelector('#loanRequestMsg'); rb.disabled=true; try { await WW.api('/loans/request',{body:{amount:apply.querySelector('#loanAmount').value,months:apply.querySelector('#loanMonths').value,purpose:apply.querySelector('#loanPurpose').value}}); rm.textContent='Your request has been sent to the admin for approval.'; await refresh(); } catch(e){rm.textContent=e.message; rb.disabled=false;} };
-        }
-      }
-      gate.querySelector('#loanUnlock').onclick = async function(){ var b=this; b.disabled=true; msg.textContent='Sending M-Pesa prompt…'; try { var start=await WW.api('/payments/start',{body:{kind:'loan',phone:gate.querySelector('#loanPhone').value}}); if(start.unlocked){await refresh();return;} msg.textContent=start.displayText || 'Check your phone and approve the KES 100 payment.'; for(var i=0;i<24;i++){ await new Promise(function(r){setTimeout(r,5000);}); var st=await WW.api('/payments/'+encodeURIComponent(start.reference)); if(st.status==='success'){msg.textContent='Payment confirmed. Loan access unlocked.'; await refresh(); return;} if(st.status==='failed') throw new Error(st.failureReason || 'Payment failed.'); } msg.textContent='Payment is still pending. Use the payment status check later or refresh this page.'; } catch(e){msg.textContent=e.message;} finally{b.disabled=false;} };
-      try{await refresh();}catch(e){msg.textContent=e.message;}
-    })();
+    var LOAN_FEE_RATE = 0.10;
+    var gate = document.createElement('section');
+    gate.className = 'panel ln-apply-panel';
+    gate.id = 'loanGate';
+    gate.innerHTML = '<h3><i data-lucide="file-text"></i> Apply for a loan</h3>' +
+      '<p class="f-note">Pay the 10% activation fee for the exact loan amount through M-Pesa STK Push. After payment is verified, that loan option unlocks. Loan applications still require admin approval.</p>' +
+      '<div class="ln-selected" id="loanSelected">Select a loan amount from the cards above.</div>' +
+      '<input type="hidden" id="loanAmount" value="">' +
+      '<label class="f-lbl">Repayment period</label>' +
+      '<select class="inp" id="loanMonths"><option value="3">3 months</option><option value="6" selected>6 months</option><option value="9">9 months</option><option value="12">12 months</option><option value="18">18 months</option><option value="24">24 months</option></select>' +
+      '<label class="f-lbl">Purpose of the loan</label>' +
+      '<textarea class="inp" id="loanPurpose" rows="3" placeholder="Briefly explain why you need the loan"></textarea>' +
+      '<label class="f-lbl">M-Pesa phone number for activation</label><input class="inp" id="loanPhone" inputmode="tel" placeholder="07XXXXXXXX" value="' + esc((WW.state.user || {}).phone || '') + '">' +
+      '<button class="btn-primary" id="loanRequestBtn" disabled>Submit loan request</button>' +
+      '<div class="form-msg" id="loanRequestMsg"></div>' +
+      '<h3 style="margin-top:20px">My loan requests</h3><div id="loanRequests"><p class="f-note">Loading your requests…</p></div>';
+    P.appendChild(gate);
+    done();
+
+    var apply = gate;
+    var selectedAmount = 0;
+    async function refreshLoans(){
+      var state = await WW.api('/loans');
+      var unlockedAmounts = state.unlockedAmounts || [];
+      P.querySelectorAll('[data-unlock-amt]').forEach(function(b){ var a=Number(b.dataset.unlockAmt); if(unlockedAmounts.indexOf(a)>=0){b.innerHTML='<i data-lucide="check-circle"></i> Unlocked';b.classList.add('is-unlocked');} });
+      var list = apply.querySelector('#loanRequests');
+      list.innerHTML = state.requests.length ? state.requests.map(function(x){
+        var fee = Number(x.activationFee || (Number(x.amount) * LOAN_FEE_RATE));
+        var net = Number(x.netDisbursement || Math.max(0, Number(x.amount) - fee));
+        return '<div class="act-row"><div><b>KES ' + WW.kes0(x.amount) + '</b><small>' + x.months + ' months · Fee KES ' + WW.kes0(fee) + ' · Net if disbursed KES ' + WW.kes0(net) + '</small></div><span class="pill-s ' + esc(x.status) + '">' + esc(x.status) + '</span></div>';
+      }).join('') : '<p class="f-note">You have not submitted a loan request yet.</p>';
+    }
+    async function chooseLoan(amount){
+      selectedAmount = amount;
+      apply.querySelector('#loanAmount').value = String(amount);
+      apply.querySelector('#loanSelected').innerHTML = '<b>KES ' + WW.kes0(amount) + ' loan selected</b><span>Pay 10% activation fee: KES ' + WW.kes0(Math.round(amount * LOAN_FEE_RATE)) + ' via STK Push to unlock this amount.</span>'; 
+      var state = await WW.api('/loans');
+      apply.querySelector('#loanRequestBtn').disabled = !(state.unlockedAmounts || []).includes(amount);
+      apply.scrollIntoView({behavior:'smooth', block:'nearest'});
+    }
+    apply.querySelector('#loanRequestBtn').onclick = async function(){
+      var button = this, msg = apply.querySelector('#loanRequestMsg');
+      if (!selectedAmount) { msg.textContent = 'Choose a loan amount first.'; return; }
+      button.disabled = true; msg.textContent = 'Submitting your request…';
+      try {
+        await WW.api('/loans/request', {body:{amount:selectedAmount, months:apply.querySelector('#loanMonths').value, purpose:apply.querySelector('#loanPurpose').value}});
+        msg.textContent = 'Your request has been sent to the admin for approval.';
+        apply.querySelector('#loanPurpose').value = '';
+        await refreshLoans();
+      } catch(e) { msg.textContent = e.message; }
+      finally { button.disabled = !selectedAmount; }
+    };
+    try { refreshLoans().catch(function(e){ apply.querySelector('#loanRequests').textContent = e.message; }); }
+    catch(e) { apply.querySelector('#loanRequests').textContent = e.message; }
     document.getElementById('lnJump').onclick = function(){ document.getElementById('lnGridTop').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
-    P.querySelector('.ln-grid').onclick = function(e){ var b = e.target.closest('[data-amt]'); if (b) openPlan(+b.dataset.amt); };
+    P.querySelector('.ln-grid').onclick = async function(e){
+      var unlockButton = e.target.closest('[data-unlock-amt]');
+      var planButton = e.target.closest('[data-plan-amt]');
+      if (unlockButton) {
+        var amount = Number(unlockButton.dataset.unlockAmt);
+        var fee = Math.round(amount * LOAN_FEE_RATE);
+        var msg = apply.querySelector('#loanRequestMsg');
+        var profilePhone = String((WW.state.user || {}).phone || '').trim();
+        WW.sheet({
+          eyebrow: 'Secure M-Pesa payment',
+          title: 'Unlock KES ' + WW.kes0(amount) + ' loan',
+          icon: 'smartphone',
+          color: tierOf(amount).color,
+          html: '<p class="f-note">Enter the M-Pesa number that should receive the STK Push.</p>' +
+            '<div class="ln-selected"><b>Activation fee: KES ' + WW.kes0(fee) + '</b><span>Transaction charge: KES 6 · Total prompt: KES ' + WW.kes0(fee + 6) + '</span></div>' +
+            '<label class="f-lbl" for="loanUnlockPhone">M-Pesa phone number</label>' +
+            '<input class="inp" id="loanUnlockPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="07XXXXXXXX" value="' + esc(profilePhone) + '">' +
+            '<p class="form-msg" id="loanUnlockMsg"></p>' +
+            '<button type="button" class="btn-primary" id="loanUnlockContinue">Send STK Push</button>',
+          onMount: function(sheet){
+            var phoneInput = sheet.querySelector('#loanUnlockPhone');
+            var sendButton = sheet.querySelector('#loanUnlockContinue');
+            var popupMsg = sheet.querySelector('#loanUnlockMsg');
+            sendButton.onclick = async function(){
+              var phone = phoneInput.value.trim();
+              var digits = phone.replace(/[^0-9]/g, '');
+              if (!/^(?:2547|2541|07|01)\d{8}$/.test(digits)) {
+                popupMsg.textContent = 'Enter a valid Kenyan number, for example 0712345678.';
+                phoneInput.focus();
+                return;
+              }
+              sendButton.disabled = true;
+              popupMsg.textContent = 'Sending STK Push…';
+              unlockButton.disabled = true;
+              msg.textContent = 'Requesting loan activation payment…';
+              try {
+                var payment = await WW.api('/payments/start', {body:{kind:'loan', amount:amount, phone:phone}});
+                if (payment.unlocked || payment.alreadyPaid) {
+                  popupMsg.textContent = 'This loan amount is already unlocked.';
+                  msg.textContent = 'This loan amount is already unlocked.';
+                  await refreshLoans(); chooseLoan(amount); return;
+                }
+                popupMsg.textContent = payment.displayText || 'STK Push sent. Check your phone and enter your M-Pesa PIN.';
+                msg.textContent = 'STK Push sent to ' + phone + '. Waiting for payment confirmation…';
+                var tries = 0;
+                async function poll(){
+                  tries++;
+                  try {
+                    var status = await WW.api('/payments/' + encodeURIComponent(payment.reference));
+                    if (status.status === 'success') {
+                      popupMsg.textContent = 'Payment confirmed. This loan amount is now unlocked.';
+                      msg.textContent = 'Payment confirmed. KES ' + WW.kes0(amount) + ' loan option unlocked.';
+                      await refreshLoans(); chooseLoan(amount); return;
+                    }
+                    if (status.status === 'failed') {
+                      popupMsg.textContent = status.failureReason || 'Payment failed. This loan remains locked.';
+                      msg.textContent = popupMsg.textContent;
+                      sendButton.disabled = false; unlockButton.disabled = false; return;
+                    }
+                  } catch(err) { popupMsg.textContent = err.message; }
+                  if (tries < 24) setTimeout(poll, 5000);
+                  else { popupMsg.textContent = 'Payment is still pending. Check the payment status before trying again.'; unlockButton.disabled = false; }
+                }
+                setTimeout(poll, 5000);
+              } catch(err) {
+                popupMsg.textContent = err.message || 'Could not start the M-Pesa payment.';
+                msg.textContent = popupMsg.textContent;
+                sendButton.disabled = false;
+                unlockButton.disabled = false;
+              }
+            };
+          }
+        });
+      }
+      if (planButton) openPlan(+planButton.dataset.planAmt);
+    };
 
     function openPlan(A){
       var t = tierOf(A);
@@ -569,3 +685,4 @@
   var PAGES = { connect: connect, walk: walk, digital: digital, loans: loans, y99: y99, spin: spin, aviator: aviator, forex: forex };
   window.WWFeat = { render: function(c, P){ timers.forEach(clearInterval); timers = []; return (PAGES[c.key] || function(){})(c, P); } };
 })(window.WW);
+

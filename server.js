@@ -179,111 +179,91 @@ app.post('/api/me/password', auth, async (req, res) => {
   req.user.passHash = await bcrypt.hash(next, 10); db.save(); res.json({ ok: true });
 });
 
-/* ---------------- M-Pesa Daraja (STK Push) activation, task unlock and loan lock payments ---------------- */
+/* ---------------- PayHero STK Push: incoming payments only ---------------- */
 const PAYMENT_FEE_KES = 100;
-const MPESA = {
-  env: () => (String(process.env.MPESA_ENV || 'sandbox').toLowerCase() === 'production' ? 'production' : 'sandbox'),
-  base: () => (MPESA.env() === 'production' ? 'https://api.safaricom.co.ke' : 'https://sandbox.safaricom.co.ke'),
-  key: () => String(process.env.MPESA_CONSUMER_KEY || '').trim(),
-  secret: () => String(process.env.MPESA_CONSUMER_SECRET || '').trim(),
-  shortcode: () => String(process.env.MPESA_SHORTCODE || '').trim(),          // Paybill number, or Head Office/Store number for a Till
-  passkey: () => String(process.env.MPESA_PASSKEY || '').trim(),
-  type: () => (String(process.env.MPESA_TRANSACTION_TYPE || 'CustomerPayBillOnline').trim()), // or CustomerBuyGoodsOnline for a Till
-  partyB: () => String(process.env.MPESA_PARTY_B || process.env.MPESA_SHORTCODE || '').trim(), // Till number when using Buy Goods
-  accountRef: () => String(process.env.MPESA_ACCOUNT_REFERENCE || 'WealthWay').slice(0, 12),
-};
-function mpesaConfigured() {
-  const missing = ['MPESA_CONSUMER_KEY', 'MPESA_CONSUMER_SECRET', 'MPESA_SHORTCODE', 'MPESA_PASSKEY'].filter((k) => !String(process.env[k] || '').trim());
-  if (missing.length) throw new Error('M-Pesa is not configured. Missing: ' + missing.join(', ') + ' (set them in .env or your host environment variables).');
+const CUSTOMER_TRANSACTION_CHARGE_KES = 6;
+const LOAN_FEE_RATE = 0.10;
+const PAYHERO_BASE_URL = 'https://backend.payhero.co.ke';
+function payHeroConfigured() {
+  const missing = ['PAYHERO_BASIC_TOKEN', 'PAYHERO_CHANNEL_ID'].filter((k) => !String(process.env[k] || '').trim());
+  if (missing.length) throw new Error('PayHero is not configured. Add ' + missing.join(' and ') + ' in your hosting environment variables.');
 }
-let mpesaTokenCache = { token: '', expires: 0 };
-async function mpesaToken() {
-  mpesaConfigured();
-  if (mpesaTokenCache.token && Date.now() < mpesaTokenCache.expires) return mpesaTokenCache.token;
-  const auth = Buffer.from(MPESA.key() + ':' + MPESA.secret()).toString('base64');
+async function payHeroRequest(endpoint, options) {
+  payHeroConfigured();
   let response;
-  try { response = await fetch(MPESA.base() + '/oauth/v1/generate?grant_type=client_credentials', { headers: { Authorization: 'Basic ' + auth } }); }
-  catch (e) { throw new Error('Could not reach Safaricom Daraja (' + MPESA.base() + '): ' + ((e.cause && e.cause.code) || e.message)); }
-  const body = await response.json().catch(() => ({}));
-  if (!response.ok || !body.access_token) throw new Error('Daraja auth failed (' + response.status + '). Check MPESA_CONSUMER_KEY / MPESA_CONSUMER_SECRET and that MPESA_ENV matches the app (sandbox vs production).');
-  mpesaTokenCache = { token: body.access_token, expires: Date.now() + (Number(body.expires_in || 3599) - 60) * 1000 };
-  return mpesaTokenCache.token;
-}
-function mpesaPassword() {
-  // Timestamp in Kenya time (EAT, UTC+3): YYYYMMDDHHmmss
-  const timestamp = new Date(Date.now() + 3 * 3600e3).toISOString().replace(/[^0-9]/g, '').slice(0, 14);
-  return { timestamp, password: Buffer.from(MPESA.shortcode() + MPESA.passkey() + timestamp).toString('base64') };
-}
-async function mpesaRequest(endpoint, payload) {
-  const token = await mpesaToken();
-  let response;
-  try { response = await fetch(MPESA.base() + endpoint, { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }); }
-  catch (e) { throw new Error('Could not reach Safaricom Daraja: ' + ((e.cause && e.cause.code) || e.message)); }
-  const body = await response.json().catch(() => ({}));
-  if (response.status === 401) mpesaTokenCache = { token: '', expires: 0 };
-  return { ok: response.ok, status: response.status, body };
-}
-function mpesaCallbackUrl(req) {
-  if (process.env.MPESA_CALLBACK_URL) return process.env.MPESA_CALLBACK_URL;
-  return 'https://' + req.get('host') + '/api/payments/webhook';
-}
-// Ask Daraja for the final result of an STK Push. Returns 'success' | 'failed' | 'pending'.
-async function mpesaQuery(payment) {
-  const { timestamp, password } = mpesaPassword();
-  const r = await mpesaRequest('/mpesa/stkpushquery/v1/query', { BusinessShortCode: MPESA.shortcode(), Password: password, Timestamp: timestamp, CheckoutRequestID: payment.checkoutRequestId });
-  const b = r.body || {};
-  if (b.ResultCode !== undefined && b.ResultCode !== null && b.ResultCode !== '') {
-    if (String(b.ResultCode) === '0') return { state: 'success' };
-    return { state: 'failed', reason: mpesaFailureText(b.ResultCode, b.ResultDesc) };
+  try {
+    response = await fetch(PAYHERO_BASE_URL + endpoint, {
+      method: (options && options.method) || 'GET',
+      headers: {
+        Authorization: 'Basic ' + String(process.env.PAYHERO_BASIC_TOKEN).replace(/^Basic\s+/i, '').trim(),
+        'Content-Type': 'application/json',
+      },
+      body: options && options.body ? JSON.stringify(options.body) : undefined,
+    });
+  } catch (e) {
+    throw new Error('Could not reach PayHero: ' + ((e.cause && e.cause.code) || e.message));
   }
-  // "The transaction is being processed" (errorCode 500.001.1001) and rate limits mean: still waiting.
-  return { state: 'pending', reason: b.errorMessage || '' };
-}
-function mpesaFailureText(code, desc) {
-  const c = String(code);
-  if (c === '1032') return 'You cancelled the M-Pesa prompt.';
-  if (c === '1037') return 'The M-Pesa prompt timed out. Make sure your phone is on and try again.';
-  if (c === '1') return 'Insufficient M-Pesa balance.';
-  if (c === '2001') return 'Wrong M-Pesa PIN entered.';
-  return desc || 'Payment was not completed.';
+  const body = await response.json().catch(() => ({}));
+  return { ok: response.ok, status: response.status, body };
 }
 function paymentFor(ref) { return (D().payments || []).find((p) => p.reference === ref); }
 function grantPayment(payment, info) {
   if (!payment || payment.status === 'success') return false;
   const d = info || {};
-  if (d.amount !== undefined && Number(d.amount) !== Number(payment.amount || PAYMENT_FEE_KES)) { payment.status = 'failed'; payment.failureReason = 'Amount paid does not match KES ' + Number(payment.amount || PAYMENT_FEE_KES) + '.'; db.save(); return false; }
-  payment.status = 'success'; payment.paidAt = db.now(); payment.channel = 'm-pesa'; payment.receipt = d.receipt || payment.receipt || '';
+  const expected = Number(payment.totalAmount || (Number(payment.serviceAmount || payment.amount || 0) + CUSTOMER_TRANSACTION_CHARGE_KES));
+  if (d.amount === undefined || Number(d.amount) !== expected) {
+    payment.status = 'failed';
+    payment.failureReason = 'The confirmed amount does not match the requested total of KES ' + expected + '.';
+    db.save();
+    return false;
+  }
+  payment.status = 'success'; payment.paidAt = db.now(); payment.channel = 'payhero';
+  payment.receipt = d.receipt || payment.receipt || '';
+  payment.confirmedAmount = Number(d.amount);
   const u = D().users.find((x) => x.id === payment.userId);
   if (u) {
     if (payment.kind === 'registration') {
       u.activated = true;
-      notify(u.id, 'Account activated', 'Your KES 100 activation payment was confirmed. Your dashboard is now unlocked.', 'badge-check');
+      notify(u.id, 'Account activated', 'Your KES ' + payment.serviceAmount + ' activation payment was confirmed.', 'badge-check');
     } else if (payment.kind === 'task') {
       D().taskAccess = D().taskAccess || [];
       if (!D().taskAccess.some((x) => x.userId === u.id && x.itemId === payment.itemId)) D().taskAccess.push({ userId: u.id, itemId: payment.itemId, paidAt: db.now(), paymentRef: payment.reference });
-      notify(u.id, 'Task unlocked', 'Your KES 100 payment was confirmed. You can now complete this task.', 'badge-check');
+      notify(u.id, 'Task unlocked', 'Your KES ' + payment.serviceAmount + ' task payment was confirmed.', 'badge-check');
     } else if (payment.kind === 'loan') {
       D().loanAccess = D().loanAccess || [];
-      if (!D().loanAccess.some((x) => x.userId === u.id)) D().loanAccess.push({ userId: u.id, paidAt: db.now(), paymentRef: payment.reference });
-      notify(u.id, 'Loan access activated', 'Your KES 100 loan activation payment was confirmed. You can now submit a loan request for admin review.', 'badge-check');
+      const loanAmount = Number(payment.loanAmount || payment.itemId || 0);
+      if (!loanAmount) { payment.status = 'failed'; payment.failureReason = 'Loan amount missing from payment record.'; db.save(); return false; }
+      if (!D().loanAccess.some((x) => x.userId === u.id && Number(x.amount) === loanAmount)) {
+        D().loanAccess.push({ userId: u.id, amount: loanAmount, fee: Number(payment.serviceAmount), paidAt: db.now(), paymentRef: payment.reference });
+      }
+      notify(u.id, 'Loan unlocked', 'Your KES ' + loanAmount.toLocaleString() + ' loan option is unlocked after the confirmed KES ' + Number(payment.serviceAmount).toLocaleString() + ' activation fee. Your application still requires admin approval.', 'badge-check');
     } else if (payment.kind === 'connect_student') {
       D().connectAccess = D().connectAccess || [];
       if (!D().connectAccess.some((x) => x.userId === u.id && x.studentId === payment.itemId)) D().connectAccess.push({ userId: u.id, studentId: payment.itemId, studentName: payment.itemName, paidAt: db.now(), paymentRef: payment.reference });
-      notify(u.id, 'Student unlocked', 'Your KES 200 payment for ' + payment.itemName + ' was confirmed. You can now start this session.', 'badge-check');
+      notify(u.id, 'Student unlocked', 'Your KES ' + payment.serviceAmount + ' payment for ' + payment.itemName + ' was confirmed.', 'badge-check');
     }
   }
   db.save(); return true;
 }
 async function verifyPayment(payment) {
-  if (!payment.checkoutRequestId) return payment;
-  // Daraja rate-limits the query API: wait ~10s after the push and at most one query every 10s per payment.
+  if (!payment || !payment.payHeroReference || ['success', 'failed'].includes(payment.status)) return payment;
   const now = Date.now();
-  if (now - new Date(payment.createdAt).getTime() < 10e3 || (payment.lastQueryAt && now - payment.lastQueryAt < 10e3)) return payment;
-  payment.lastQueryAt = now;
-  const result = await mpesaQuery(payment);
-  if (result.state === 'success') grantPayment(payment, {});
-  else if (result.state === 'failed') { payment.status = 'failed'; payment.failureReason = result.reason; db.save(); }
-  else if (now - new Date(payment.createdAt).getTime() > 5 * 60e3) { payment.status = 'failed'; payment.failureReason = 'No response from M-Pesa. Please try again.'; db.save(); }
+  if (payment.lastQueryAt && now - payment.lastQueryAt < 8000) return payment;
+  payment.lastQueryAt = now; db.save();
+  const q = await payHeroRequest('/api/v2/transaction-status?reference=' + encodeURIComponent(payment.payHeroReference));
+  const b = q.body || {};
+  if (!q.ok) {
+    if (q.status === 404) return payment;
+    throw new Error('PayHero status check failed (HTTP ' + q.status + ').');
+  }
+  const status = String(b.status || '').toUpperCase();
+  if (status === 'SUCCESS' || b.success === true) {
+    grantPayment(payment, { amount: b.amount, receipt: b.provider_reference || b.reference || '' });
+  } else if (status === 'FAILED') {
+    payment.status = 'failed'; payment.failureReason = 'PayHero reports that the payment was not completed.'; db.save();
+  } else if (now - new Date(payment.createdAt).getTime() > 10 * 60e3) {
+    payment.status = 'failed'; payment.failureReason = 'Payment was not confirmed by PayHero. Please try again.'; db.save();
+  }
   return payment;
 }
 app.post('/api/payments/start', auth, limit(5, 60e3), async (req, res) => {
@@ -291,7 +271,7 @@ app.post('/api/payments/start', auth, limit(5, 60e3), async (req, res) => {
   try {
     const b = req.body || {}, kind = String(b.kind || '');
     if (!['registration', 'task', 'loan', 'connect_student'].includes(kind)) return bad(res, 'Unknown payment type.');
-    mpesaConfigured();
+    payHeroConfigured();
     if (kind === 'registration' && (req.user.isAdmin || req.user.activated !== false)) return bad(res, 'Your account is already activated.');
     if (kind === 'loan' && req.user.activated === false) return bad(res, 'Activate your account before using loans.', 403);
     let item = null;
@@ -309,71 +289,85 @@ app.post('/api/payments/start', auth, limit(5, 60e3), async (req, res) => {
       if (!item) return bad(res, 'Task not found.', 404);
       if ((D().taskAccess || []).some((x) => x.userId === req.user.id && x.itemId === item.id)) return res.json({ alreadyPaid: true, unlocked: true });
     }
-    if (kind === 'loan' && (D().loanAccess || []).some((x) => x.userId === req.user.id)) return res.json({ alreadyPaid: true, unlocked: true });
-    const amount = kind === 'connect_student' ? 200 : PAYMENT_FEE_KES;
+    let loanAmount = 0;
+    if (kind === 'loan') {
+      loanAmount = Math.round(Number(b.amount));
+      if (!Number.isFinite(loanAmount) || loanAmount < 5000 || loanAmount > 30000 || loanAmount % 1000) return bad(res, 'Choose a loan amount between KES 5,000 and KES 30,000 in KES 1,000 steps.');
+      if ((D().loanAccess || []).some((x) => x.userId === req.user.id && Number(x.amount) === loanAmount)) return res.json({ alreadyPaid: true, unlocked: true, amount: loanAmount });
+    }
+    const serviceAmount = kind === 'connect_student' ? 200 : (kind === 'loan' ? Math.round(loanAmount * LOAN_FEE_RATE) : PAYMENT_FEE_KES);
+    const totalAmount = serviceAmount + CUSTOMER_TRANSACTION_CHARGE_KES;
     const phone = normPhone(b.phone || req.user.phone);
     if (!phone) return bad(res, 'Enter a valid Kenyan M-Pesa number.');
-    const recent = (D().payments || []).find((x) => x.userId === req.user.id && x.kind === kind && x.itemId === (item ? item.id : (kind === 'connect_student' ? itemId : null)) && ['initiating','pending','QUEUED'].includes(x.status) && Date.now() - new Date(x.createdAt).getTime() < 4 * 60 * 1000);
-    if (recent) return res.json({ reference: recent.reference, status: recent.status, displayText: 'A payment request is already pending. Check your phone.', amount });
+    const paymentItemId = item ? item.id : (kind === 'connect_student' ? itemId : (kind === 'loan' ? String(loanAmount) : null));
+    const recent = (D().payments || []).find((x) => x.userId === req.user.id && x.kind === kind && x.itemId === paymentItemId && ['initiating','pending','QUEUED'].includes(x.status) && Date.now() - new Date(x.createdAt).getTime() < 4 * 60 * 1000);
+    if (recent) return res.json({ reference: recent.reference, status: recent.status, displayText: 'A payment request is already pending. Check your phone.', amount: Number(recent.serviceAmount || serviceAmount) });
     const reference = 'WW' + Date.now().toString(36).toUpperCase() + crypto.randomBytes(6).toString('hex').toUpperCase();
-    const payment = { id: db.newId(), reference, userId: req.user.id, kind, itemId: item ? item.id : (kind === 'connect_student' ? itemId : null), itemName: item ? (item.name || item.title) : (kind === 'connect_student' ? itemName : (kind === 'loan' ? 'Loan access activation' : 'Account activation')), amount, currency: 'KES', status: 'initiating', createdAt: db.now() };
+    const payment = { id: db.newId(), reference, userId: req.user.id, kind, itemId: paymentItemId, loanAmount: loanAmount || undefined, itemName: item ? (item.name || item.title) : (kind === 'connect_student' ? itemName : (kind === 'loan' ? 'KES ' + loanAmount + ' loan activation' : 'Account activation')), serviceAmount, transactionCharge: CUSTOMER_TRANSACTION_CHARGE_KES, totalAmount, amount: totalAmount, currency: 'KES', status: 'initiating', createdAt: db.now() };
     D().payments = D().payments || []; D().payments.push(payment); paymentRecord = payment; db.save();
-    const { timestamp, password } = mpesaPassword();
-    const r = await mpesaRequest('/mpesa/stkpush/v1/processrequest', {
-      BusinessShortCode: MPESA.shortcode(), Password: password, Timestamp: timestamp,
-      TransactionType: MPESA.type(), Amount: amount,
-      PartyA: phone, PartyB: MPESA.partyB(), PhoneNumber: phone,
-      CallBackURL: mpesaCallbackUrl(req),
-      AccountReference: MPESA.accountRef(), TransactionDesc: kind === 'connect_student' ? 'Student session unlock' : 'WealthWay fee',
-    });
+    const callbackUrl = String(process.env.PAYHERO_CALLBACK_URL || ('https://' + req.get('host') + '/api/payments/payhero-callback')).trim();
+    const r = await payHeroRequest('/api/v2/payments', { method: 'POST', body: {
+      amount: totalAmount,
+      phone_number: phone,
+      channel_id: Number(process.env.PAYHERO_CHANNEL_ID),
+      provider: 'm-pesa',
+      external_reference: reference,
+      callback_url: callbackUrl,
+    }});
     const charge = r.body || {};
-    if (!r.ok || String(charge.ResponseCode) !== '0' || !charge.CheckoutRequestID) throw new Error('M-Pesa rejected the request: ' + (charge.errorMessage || charge.ResponseDescription || ('HTTP ' + r.status)));
-    payment.checkoutRequestId = charge.CheckoutRequestID; payment.merchantRequestId = charge.MerchantRequestID || ''; payment.phone = phone;
-    payment.status = 'pending'; payment.displayText = charge.CustomerMessage || 'STK Push sent. Check your phone and enter your M-Pesa PIN.'; db.save();
-    res.json({ reference, status: payment.status, displayText: payment.displayText, amount });
-  } catch (e) { if (paymentRecord) { paymentRecord.status = 'failed'; paymentRecord.failureReason = e.message || 'Could not start payment.'; db.save(); } console.error('M-Pesa payment error:', e.message); bad(res, e.message || 'Could not start payment.', 502); }
+    if (!r.ok || charge.success !== true || !charge.reference) throw new Error('PayHero rejected the payment request: ' + (charge.message || charge.error_message || ('HTTP ' + r.status)));
+    payment.payHeroReference = String(charge.reference); payment.checkoutRequestId = charge.CheckoutRequestID || ''; payment.phone = phone;
+    payment.status = String(charge.status || 'QUEUED').toLowerCase() === 'queued' ? 'pending' : 'pending';
+    payment.displayText = 'STK Push sent. Check your phone and enter your M-Pesa PIN.'; db.save();
+    // Keep the website's displayed service price unchanged. The PayHero prompt requests service price + KES 6.
+    res.json({ reference, status: payment.status, displayText: payment.displayText, amount: serviceAmount });
+  } catch (e) {
+    if (paymentRecord) { paymentRecord.status = 'failed'; paymentRecord.failureReason = e.message || 'Could not start payment.'; db.save(); }
+    console.error('PayHero payment error:', e.message); bad(res, e.message || 'Could not start payment.', 502);
+  }
 });
 app.get('/api/payments/:reference', auth, async (req, res) => {
   const payment = paymentFor(req.params.reference);
   if (!payment || (payment.userId !== req.user.id && !req.user.isAdmin)) return bad(res, 'Payment not found.', 404);
-  if (!['success','failed'].includes(payment.status)) { try { await verifyPayment(payment); } catch (e) { console.warn('M-Pesa verification pending:', e.message); } }
-  res.json({ reference: payment.reference, status: payment.status, kind: payment.kind, itemId: payment.itemId, failureReason: payment.failureReason || null, activated: req.user.isAdmin || req.user.activated !== false });
+  if (!['success','failed'].includes(payment.status)) { try { await verifyPayment(payment); } catch (e) { console.warn('PayHero verification pending:', e.message); } }
+  res.json({ reference: payment.reference, status: payment.status, kind: payment.kind, itemId: payment.itemId, failureReason: payment.failureReason || null, activated: req.user.isAdmin || req.user.activated !== false, amount: payment.serviceAmount, totalAmount: payment.totalAmount });
 });
-// Daraja calls this URL with the STK Push result. It must be a public HTTPS address.
-app.post('/api/payments/webhook', async (req, res) => {
-  res.json({ ResultCode: 0, ResultDesc: 'Accepted' }); // always acknowledge quickly so Safaricom does not retry
+// PayHero callback: correlate by our external_reference, then independently verify with PayHero's status API.
+app.post('/api/payments/payhero-callback', async (req, res) => {
+  res.status(200).json({ received: true });
   try {
-    const cb = ((req.body || {}).Body || {}).stkCallback || {};
-    const payment = (D().payments || []).find((p) => p.checkoutRequestId && p.checkoutRequestId === cb.CheckoutRequestID);
-    if (!payment || ['success', 'failed'].includes(payment.status)) return;
-    const meta = {};
-    (((cb.CallbackMetadata || {}).Item) || []).forEach((i) => { meta[i.Name] = i.Value; });
-    if (meta.MpesaReceiptNumber) { payment.receipt = String(meta.MpesaReceiptNumber); db.save(); }
-    if (String(cb.ResultCode) !== '0') { payment.status = 'failed'; payment.failureReason = mpesaFailureText(cb.ResultCode, cb.ResultDesc); db.save(); return; }
-    // The callback URL is public, so confirm with Daraja before unlocking anything.
-    const check = await mpesaQuery(payment);
-    if (check.state === 'success') grantPayment(payment, { receipt: meta.MpesaReceiptNumber || '', amount: meta.Amount });
-  } catch (e) { console.error('M-Pesa callback handling failed:', e.message); }
+    const body = req.body || {}, details = body.response || {};
+    const userReference = String(details.User_Reference || body.user_reference || '').trim();
+    const payment = (D().payments || []).find((p) => p.reference === userReference);
+    if (!payment || ['success','failed'].includes(payment.status)) return;
+    if (body.status === false) { payment.status = 'failed'; payment.failureReason = 'PayHero reports that the payment was not completed.'; db.save(); return; }
+    const payHeroReference = String(details.Transaction_Reference || body.reference || '').trim();
+    if (!payHeroReference) return;
+    payment.payHeroReference = payHeroReference; db.save();
+    await verifyPayment(payment);
+  } catch (e) { console.error('PayHero callback handling failed:', e.message); }
 });
 
-/* ---------------- loan access and admin-reviewed loan requests ---------------- */
+/* ---------------- per-amount loan unlock and admin-reviewed requests ---------------- */
 app.get('/api/loans', auth, (req, res) => {
-  const access = (D().loanAccess || []).find((x) => x.userId === req.user.id);
   const requests = (D().loanRequests || []).filter((x) => x.userId === req.user.id).sort((a,b) => b.createdAt.localeCompare(a.createdAt));
-  res.json({ unlocked: !!access, requests });
+  const unlockedAmounts = (D().loanAccess || []).filter((x) => x.userId === req.user.id).map((x) => Number(x.amount));
+  res.json({ unlockedAmounts, activationFeeRate: LOAN_FEE_RATE, requests });
 });
 app.post('/api/loans/request', auth, limit(3, 60 * 60e3), (req, res) => {
-  if (!(D().loanAccess || []).some((x) => x.userId === req.user.id)) return bad(res, 'Pay the KES 100 loan activation fee first.', 402);
   const amount = Math.round(Number((req.body || {}).amount));
   const months = Math.round(Number((req.body || {}).months));
   const purpose = String((req.body || {}).purpose || '').trim().slice(0, 300);
   if (!Number.isFinite(amount) || amount < 5000 || amount > 30000 || amount % 1000) return bad(res, 'Choose a loan amount between KES 5,000 and KES 30,000 in KES 1,000 steps.');
+  const access = (D().loanAccess || []).find((x) => x.userId === req.user.id && Number(x.amount) === amount);
+  if (!access) return bad(res, 'Unlock this exact loan amount with its M-Pesa payment before applying.', 402);
   if (!Number.isFinite(months) || months < 1 || months > 24) return bad(res, 'Choose a repayment period from 1 to 24 months.');
   if (purpose.length < 5) return bad(res, 'Please describe why you need the loan.');
   D().loanRequests = D().loanRequests || [];
   if (D().loanRequests.some((x) => x.userId === req.user.id && x.status === 'pending')) return bad(res, 'You already have a loan request waiting for admin review.');
-  const loan = { id: db.newId(), userId: req.user.id, amount, months, purpose, status: 'pending', createdAt: db.now() };
-  D().loanRequests.push(loan); notify(req.user.id, 'Loan request submitted', 'Your loan request is waiting for admin approval.', 'clock'); db.save();
+  const activationFee = Math.round(amount * LOAN_FEE_RATE);
+  const loan = { id: db.newId(), userId: req.user.id, amount, months, purpose, activationFee, activationFeeRate: LOAN_FEE_RATE, activationPayment: access.paymentRef, netDisbursement: amount, feeTiming: 'paid_before_application_to_unlock_selected_amount', status: 'pending', createdAt: db.now() };
+  D().loanRequests.push(loan); notify(req.user.id, 'Loan request submitted', 'Your request is waiting for admin approval. The activation payment was recorded separately.', 'clock'); db.save();
   res.json({ ok: true, request: loan });
 });
 app.get('/api/admin/loans', auth, admin, (req, res) => res.json({ requests: (D().loanRequests || []).slice().sort((a,b) => b.createdAt.localeCompare(a.createdAt)).map(x => ({ ...x, username: uname(x.userId), phone: (D().users.find(u => u.id === x.userId) || {}).phone || '' })) }));
