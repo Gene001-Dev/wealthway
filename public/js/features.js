@@ -16,63 +16,71 @@
   function stat(label, sub, value){ return '<div class="h-row"><div><small>' + esc(label) + '</small><span>' + esc(sub) + '</span></div><b>' + value + '</b></div>'; }
   function done(){ lucide.createIcons(); }
 
-  /* ======================= Connect and Earn: member directory ======================= */
+  /* ======================= Connect and Earn: student directory ======================= */
   async function connect(c, P){
-    var directory=[], unlocked=false, activeTab='directory', filter='all', search='', activeChat=null;
-    P.innerHTML = '<section class="dw-wrap"><header class="dw-head"><div class="dw-brand"><span class="dw-logo">✦</span><b>WEALTH<span>WAY</span></b></div><div class="dw-head-actions"><span class="dw-bell">♧</span><span class="dw-moon">☾</span><span class="dw-user">WW</span></div></header>' +
-      '<div class="dw-actions"><button class="dw-random" id="dwRandom">↻ Random match</button><button class="dw-tab" data-tab="chats">☏ My chats</button></div>' +
-      '<section class="dw-summary"><div class="dw-unlocked"><b id="dwUnlocked">0/0</b><small>UNLOCKED</small></div><span>Unlock once, chat for life</span><div class="dw-stat"><small>EARNED</small><b id="dwEarned">KES 0.00</b><p>Approved WealthWay earnings</p></div><div class="dw-stat"><small>ONLINE NOW</small><b id="dwOnline">0</b><p id="dwPeople">of 0 people</p></div><div class="dw-stat"><small>YOUR CHATS</small><b id="dwChats">0</b><p>0 unlocked</p></div><div class="dw-stat dw-unlock-stat"><small>UNLOCK</small><b>KES 500</b><p>Once per person, via M-Pesa</p></div></section>' +
-      '<div class="dw-switch"><button class="on" data-tab="directory">♧ Directory <span id="dwCount">0</span></button><button data-tab="chats">☏ My chats</button></div>' +
-      '<div id="dwDirectory"><input class="dw-search" id="dwSearch" placeholder="⌕  Search name or country…"><div class="dw-filters"><button class="on" data-filter="all">All</button><button data-filter="online">Online</button><button data-filter="kenya">Africa & Kenya</button><button data-filter="female">Female</button><button data-filter="male">Male</button></div><div id="dwMembers" class="dw-members"><div class="empty">Loading members…</div></div></div>' +
-      '<div id="dwChatView" hidden><div class="dw-chat-head"><button id="dwBack">← My chats</button><b id="dwChatTitle">My chats</b></div><div id="dwChatList" class="chat-list"><div class="empty">Your conversations will appear here.</div></div><form class="chat-form" id="dwChatForm"><input id="dwChatInput" maxlength="500" placeholder="Write a message…" autocomplete="off"><button aria-label="Send"><i data-lucide="send"></i></button></form></div>' +
-      '</section>';
-    done();
-    var directoryEl=P.querySelector('#dwDirectory'), chatView=P.querySelector('#dwChatView'), membersEl=P.querySelector('#dwMembers');
-    var paywall=null;
-    function showConnectPaywall(){
-      directoryEl.hidden=true;
-      if(!paywall){paywall=document.createElement('section');paywall.className='dw-summary';paywall.id='dwConnectPaywall';paywall.innerHTML='<div style="text-align:center;padding:22px 10px"><div style="font-size:38px;margin-bottom:8px">🔒</div><h2 style="margin:0 0 8px">Unlock Connect & Earn</h2><p style="color:#817a70;margin:0 0 16px">Pay once via M-Pesa to access the member directory and chat for life.</p><strong style="display:block;font-size:28px;margin-bottom:16px">KES 500</strong><button type="button" class="dw-random" id="dwConnectPayBtn">Pay KES 500 with M-Pesa</button><p id="dwConnectPayNote" style="font-size:12px;color:#817a70;margin:12px 0 0">You will receive an STK Push on your phone.</p></div>';directoryEl.parentNode.insertBefore(paywall,directoryEl);paywall.querySelector('#dwConnectPayBtn').onclick=function(){unlockConnect();};}
-      paywall.hidden=false;
+    var firstNames = ["James","Oliver","Emily","Charlotte","William","Amelia","Henry","Sophie","George","Grace","Thomas","Lucy","Jack","Hannah","Harry","Isabella","Daniel","Chloe","Samuel","Ella","Benjamin","Emma","Joseph","Olivia","Matthew","Abigail","Edward","Megan","Alexander","Lily","Michael","Rebecca","David","Jessica","Andrew","Victoria","Christopher","Rachel","Joshua","Laura","Ryan","Katie","Nathan","Holly","Luke","Zoe","Adam","Alice","Ethan","Ruby"];
+    var female = new Set(["Emily","Charlotte","Amelia","Sophie","Grace","Lucy","Hannah","Isabella","Chloe","Ella","Emma","Olivia","Abigail","Megan","Lily","Rebecca","Jessica","Victoria","Rachel","Laura","Katie","Holly","Zoe","Alice","Ruby"]);
+    var lastNames = ["Smith","Johnson","Brown","Taylor","Wilson","Davies","Evans","Thomas","Roberts","Walker","Wright","Thompson","White","Hughes","Edwards","Green","Hall","Wood","Harris","Clarke","Jackson","Turner","Hill","Moore","Cooper","Ward","Morris","King","Baker","Parker","Bennett","Collins","Carter","Mitchell","Phillips","Campbell","Anderson","Stewart","Murphy","Bell"];
+    var countries = [["United Kingdom","🇬🇧"],["United States","🇺🇸"],["Canada","🇨🇦"],["Australia","🇦🇺"],["Ireland","🇮🇪"],["New Zealand","🇳🇿"],["South Africa","🇿🇦"],["Scotland","🏴󠁧󠁢󠁳󠁣󠁴󠁿"]];
+    var levels = ["Beginner","Intermediate","Advanced"];
+    var bios = ["Researching Swahili poetry for a master's degree.","Opening a small export business with partners in Mombasa.","Planning a volunteer year in Arusha and wants everyday phrases.","Backpacking across East Africa next summer.","Learning greetings before a wildlife photography trip.","Translating NGO reports from English to Swahili.","Moving to Nairobi for a new job in tech.","Wants to chat with in-laws in their own language.","Preparing for a safari guide training course.","Teaching primary school in Kisumu next term.","Writing a travel blog about the Kenyan coast.","Studying East African history at university."];
+    var colors = ["#29ab87","#1f8a6b","#3cc79d","#17735a","#4fd1a5","#2e9c7c"];
+    var gradients = ["linear-gradient(135deg,#29ab87,#1a6e56)","linear-gradient(135deg,#43cea2,#185a9d)","linear-gradient(135deg,#3cc79d,#0f4d3c)","linear-gradient(135deg,#56ab2f,#29ab87)","linear-gradient(135deg,#11998e,#38ef7d)","linear-gradient(135deg,#1f8a6b,#5fd3ad)"];
+    var rates = { Beginner: 550, Intermediate: 550, Advanced: 570 };
+    var students = Array.from({length:100}, function(_, i){
+      var first = firstNames[i % firstNames.length], level = levels[i % 3], place = countries[(i * 7) % countries.length];
+      return { id:String(i), name:first + ' ' + lastNames[(i * 3 + Math.floor(i / 50)) % lastNames.length], country:place[0], flag:place[1], level:level,
+        price:rates[level] + ((i * 13) % 5) * 10, bio:bios[(i * 5) % bios.length], accent:colors[i % colors.length], grad:gradients[(i * 2) % gradients.length],
+        photo:'https://randomuser.me/api/portraits/' + (female.has(first) ? 'women/' : 'men/') + (i % 99) + '.jpg', unlocked:false };
+    });
+    var filter = 'All', access = { unlockedStudentIds:[] }, wallet = { earned:0, sessions:0 };
+    try { access = await WW.api('/connect/access'); } catch(e) {}
+    students.forEach(function(s){ s.unlocked = access.unlockedStudentIds.indexOf(s.id) !== -1; });
+    var fmt = function(n){ return 'KES ' + Number(n).toLocaleString('en-KE'); };
+    function render(){
+      var unlocked = students.filter(function(s){return s.unlocked;}).length;
+      P.innerHTML = '<div class="ww-connect">' +
+        '<section class="wwc-banner"><div class="wwc-banner-title"><span class="wwc-flag">🇰🇪</span><div><small>WEALTHWAY LEARNING</small><h2>Teach Swahili</h2><p>Connect with learners around the world</p></div></div><div class="wwc-stats"><div><b>100</b><span>STUDENTS</span></div><div><b>' + wallet.sessions + '</b><span>SESSIONS</span></div><div><b>' + fmt(wallet.earned) + '</b><span>EARNED</span></div></div></section>' +
+        '<section class="wwc-wallet"><span class="wwc-wallet-icon"><i data-lucide="wallet"></i></span><div><small>CHAT &amp; EARN WALLET</small><b>' + fmt(wallet.earned) + '</b></div></section>' +
+        '<section class="wwc-steps"><div><b>1</b><span>Pick a student</span></div><div><b>2</b><span>Teach for the whole session</span></div><div><b>3</b><span>Claim your payout</span></div></section>' +
+        '<div class="wwc-heading"><div><h2>Available students</h2><p>Students are AI practice partners.</p></div><span>' + unlocked + ' ready today</span></div>' +
+        '<nav class="wwc-filters">' + ['All','Beginner','Intermediate','Advanced'].map(function(x){return '<button class="wwc-chip ' + (filter===x?'active':'') + '" data-level="'+x+'">'+(x==='Beginner'?'Beginners':x)+'</button>';}).join('') + '</nav>' +
+        '<div class="wwc-list">' + students.filter(function(s){return filter==='All'||s.level===filter;}).map(function(s){
+          return '<article class="wwc-card" style="--accent:'+s.accent+';--grad:'+s.grad+'"><div class="wwc-card-top"><div class="wwc-photo"><img src="'+s.photo+'" alt="'+esc(s.name)+'" loading="lazy" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'grid\'"><span class="wwc-fallback" style="display:none">'+esc(s.name.split(' ').map(function(x){return x[0];}).join('').slice(0,2))+'</span>'+(s.unlocked?'':'<i class="wwc-lockdot" data-lucide="lock"></i>')+'<span class="wwc-flag-small">'+s.flag+'</span></div><div class="wwc-student"><b>'+esc(s.name)+'</b><span>'+esc(s.country)+'</span><em class="'+s.level+'">'+s.level+'</em></div><div class="wwc-price"><b>'+fmt(s.price)+'</b><small>PER SESSION</small><span class="'+(s.unlocked?'ready':'locked')+'">'+(s.unlocked?'✓ Ready':'🔒 Locked')+'</span></div></div><p class="wwc-bio">'+esc(s.bio)+'</p><div class="wwc-card-foot"><span>◷ &nbsp;5 min session · teach 2+ words</span><button class="wwc-cta '+(s.unlocked?'start':'')+'" data-student="'+s.id+'">'+(s.unlocked?'▶ Start session':'🔓 Unlock for KES 200')+'</button></div></article>';
+        }).join('') + '</div></div>';
+      done();
+      P.querySelectorAll('[data-level]').forEach(function(b){b.onclick=function(){filter=b.dataset.level;render();};});
+      P.querySelectorAll('[data-student]').forEach(function(b){b.onclick=function(){var st=students.find(function(x){return x.id===b.dataset.student;}); if(st.unlocked){wallet.sessions++; WW.toast('Session ready', 'You selected '+st.name+'.', 'message-circle'); render();} else payment(st);};});
     }
-    function hideConnectPaywall(){if(paywall)paywall.hidden=true;directoryEl.hidden=false;}
-    function switchTab(tab){ if(tab==='chats'&&!unlocked){unlockConnect();return;} activeTab=tab; directoryEl.hidden=tab!=='directory'; chatView.hidden=tab!=='chats'; P.querySelectorAll('[data-tab]').forEach(function(b){b.classList.toggle('on',b.dataset.tab===tab);}); if(tab==='chats') pullChats(); }
-    P.querySelectorAll('[data-tab]').forEach(function(b){b.onclick=function(){switchTab(b.dataset.tab);};});
-    P.querySelector('#dwBack').onclick=function(){activeChat=null;P.querySelector('#dwChatTitle').textContent='My chats';pullChats();};
-    function renderMembers(){
-      var list=directory.filter(function(m){var q=search.toLowerCase();var ok=!q||(m.name||'').toLowerCase().includes(q)||(m.country||'').toLowerCase().includes(q); if(filter==='online')ok=ok&&m.online; if(filter==='kenya')ok=ok&&m.country==='Kenya'; if(filter==='female'||filter==='male')ok=ok&&(m.gender||'').toLowerCase()===filter; return ok;});
-      P.querySelector('#dwCount').textContent=directory.length;
-      membersEl.innerHTML=list.length?list.map(function(m){return '<article class="dw-member"><div class="dw-person"><img src="'+esc(m.avatar)+'" alt="Illustrative member avatar"><div><b>'+esc(m.name)+'</b><small>'+esc(m.country||'WealthWay member')+' · Member</small></div><i class="dw-online '+(m.online?'yes':'')+'"></i></div><p class="dw-bio">'+esc(m.bio||'A WealthWay community member.')+'</p><div class="dw-tags"><span>✧ KES '+WW.kes0(m.earned||0)+'</span><span class="'+(m.online?'online':'offline')+'">● '+(m.online?'Online':'Offline')+'</span></div><div class="dw-member-actions"><button class="dw-profile" data-profile="'+esc(m.id)+'">View Profile</button><button class="dw-chat-btn" data-chat="'+esc(m.id)+'">♙ Chat & Earn →</button></div></article>';}).join(''):'<div class="empty">No members match your search.</div>';
-      membersEl.querySelectorAll('[data-profile]').forEach(function(b){b.onclick=function(){var m=directory.find(function(x){return x.id===b.dataset.profile;});if(m)WW.sheet({eyebrow:'WealthWay member',title:m.name,icon:'user-round',color:'#f97316',html:'<div class="dw-profile-sheet"><img src="'+esc(m.avatar)+'" alt="Illustrative member avatar"><p>'+esc(m.country||'WealthWay member')+'</p><p>'+esc(m.bio||'A member of the WealthWay community.')+'</p><p>Member of the WealthWay community.</p></div>'});};});
-      membersEl.querySelectorAll('[data-chat]').forEach(function(b){b.onclick=async function(){if(!unlocked){await unlockConnect();if(!unlocked)return;}activeChat=directory.find(function(x){return x.id===b.dataset.chat;})||null;P.querySelector('#dwChatTitle').textContent=activeChat?activeChat.name:'My chats';switchTab('chats');};});
+    async function payment(st){
+      var old=P.querySelector('.wwc-pay-overlay'); if(old) old.remove();
+      var modal=document.createElement('div'); modal.className='wwc-pay-overlay';
+      modal.innerHTML='<div class="wwc-pay-modal" role="dialog" aria-modal="true" aria-labelledby="wwcPayTitle"><button type="button" class="wwc-pay-close" aria-label="Close">×</button><span class="wwc-pay-mark"><i data-lucide="smartphone"></i></span><h3 id="wwcPayTitle">Unlock '+esc(st.name)+'</h3><p>Pay once to unlock this student and start a five-minute Swahili practice session.</p><div class="wwc-pay-amount"><small>ONE-TIME STUDENT UNLOCK</small><b>KES 200</b></div><label for="wwcPayPhone">M-Pesa phone number</label><input id="wwcPayPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="07XXXXXXXX" maxlength="13"><small class="wwc-pay-hint">You will receive an STK Push. Enter your M-Pesa PIN on your phone.</small><div class="wwc-pay-actions"><button type="button" class="wwc-pay-cancel">Cancel</button><button type="button" class="wwc-pay-submit">Pay KES 200</button></div><div class="wwc-pay-error" aria-live="polite"></div></div>';
+      P.appendChild(modal); done();
+      function close(){modal.remove();}
+      modal.querySelector('.wwc-pay-close').onclick=close; modal.querySelector('.wwc-pay-cancel').onclick=close;
+      modal.addEventListener('click',function(e){if(e.target===modal)close();});
+      modal.querySelector('.wwc-pay-submit').onclick=async function(){
+        var phone=modal.querySelector('#wwcPayPhone').value.trim(), submit=modal.querySelector('.wwc-pay-submit'), error=modal.querySelector('.wwc-pay-error');
+        if(!phone){error.textContent='Enter your M-Pesa phone number.';return;}
+        submit.disabled=true;submit.textContent='Sending request…';error.textContent='';
+        try{
+          var started=await WW.api('/payments/start',{body:{kind:'connect_student',itemId:st.id,itemName:st.name,phone:phone}});
+          if(started.alreadyPaid){st.unlocked=true;close();render();return;}
+          modal.querySelector('.wwc-pay-modal').innerHTML='<span class="wwc-pay-mark"><i data-lucide="smartphone"></i></span><h3>Check your phone</h3><p>'+(esc(started.displayText||'Enter your M-Pesa PIN to complete the payment.'))+'</p><div class="wwc-pay-amount"><small>PAYMENT REQUEST</small><b>KES 200</b></div><p class="wwc-pay-hint">Keep this page open while we confirm your payment. Your student will unlock only after M-Pesa confirms payment.</p><button type="button" class="wwc-pay-cancel">Close</button><div class="wwc-pay-error" aria-live="polite"></div>';
+          done();modal.querySelector('.wwc-pay-cancel').onclick=close;
+          var attempts=0,timer=setInterval(async function(){
+            attempts++;
+            try{var status=await WW.api('/payments/'+encodeURIComponent(started.reference));
+              if(status.status==='success'){clearInterval(timer);st.unlocked=true;close();render();WW.toast('Payment confirmed',st.name+' is now unlocked.','check-circle');}
+              else if(status.status==='failed'){clearInterval(timer);var er=modal.querySelector('.wwc-pay-error');if(er)er.textContent=status.failureReason||'Payment was not completed. Please try again.';}
+              else if(attempts>=36){clearInterval(timer);var er2=modal.querySelector('.wwc-pay-error');if(er2)er2.textContent='Still processing. You can close this window and check again shortly.';}
+            }catch(e){if(attempts>=36)clearInterval(timer);}
+          },5000);
+        }catch(e){submit.disabled=false;submit.textContent='Pay KES 200';error.textContent=e.message||'Could not start payment. Please try again.';}
+      };
     }
-    P.querySelector('#dwSearch').oninput=function(){search=this.value;renderMembers();};
-    P.querySelectorAll('[data-filter]').forEach(function(b){b.onclick=function(){filter=b.dataset.filter;P.querySelectorAll('[data-filter]').forEach(function(x){x.classList.toggle('on',x===b);});renderMembers();};});
-    async function loadConnectDirectory(){
-      var d=await WW.api('/connect/directory');
-      unlocked=!!d.unlocked;
-      if(!unlocked){directory=[];showConnectPaywall();return false;}
-      directory=d.members||[];hideConnectPaywall();
-      P.querySelector('#dwUnlocked').textContent=(d.unlockedCount||0)+'/'+directory.length;
-      P.querySelector('#dwEarned').textContent='KES '+WW.kes(d.earned||0);
-      P.querySelector('#dwOnline').textContent=d.online||0;
-      P.querySelector('#dwPeople').textContent='of '+directory.length+' people';
-      P.querySelector('#dwChats').textContent=d.chatCount||0;
-      renderMembers();return true;
-    }
-    async function unlockConnect(){
-      var phone=prompt('Enter your M-Pesa number. An STK Push of KES 500 will be sent to unlock Connect & Earn:');if(!phone)return;
-      var payBtn=paywall&&paywall.querySelector('#dwConnectPayBtn');if(payBtn)payBtn.disabled=true;
-      try{var s=await WW.api('/payments/start',{body:{kind:'connect',phone:phone}});if(s.unlocked){unlocked=true;await loadConnectDirectory();return;}WW.toast('STK Push sent',s.displayText||'Check your phone and enter your M-Pesa PIN.','smartphone','#f97316');
-        for(var i=0;i<24;i++){await new Promise(function(r){setTimeout(r,5000);});var st=await WW.api('/payments/'+encodeURIComponent(s.reference));if(st.status==='success'){unlocked=true;WW.toast('Connect unlocked','Your KES 500 payment is confirmed. You can now access the directory and chat.','check','#1f8f70');await loadConnectDirectory();return;}if(st.status==='failed')throw new Error(st.failureReason||'Payment failed.');}
-        WW.toast('Payment pending','Access will unlock after M-Pesa confirms your payment. You can retry or refresh this page.','clock','#f97316');
-      }catch(e){WW.toast('Could not unlock',e.message,'circle-x','#ef4444');}
-      finally{if(payBtn)payBtn.disabled=false;}
-    }
-    P.querySelector('#dwRandom').onclick=function(){if(!unlocked){unlockConnect();return;}var online=directory.filter(function(x){return x.online;});var m=online[Math.floor(Math.random()*online.length)]||directory[0];if(m){activeChat=m;P.querySelector('#dwChatTitle').textContent=m.name;switchTab('chats');WW.toast('Random match', 'You can start a conversation with '+m.name+'.','users','#f97316');}};
-    async function pullChats(){try{var box=P.querySelector('#dwChatList');if(!activeChat){var summary=await WW.api('/connect/chats');box.innerHTML=summary.chats.length?summary.chats.map(function(x){return '<button class="dw-conversation" data-open-chat="'+esc(x.user.id)+'"><img src="'+esc(x.user.avatar)+'" alt=""><span><b>'+esc(x.user.name)+'</b><small>'+esc(x.lastMessage||'Start a conversation')+'</small></span><small>'+WW.ago(x.updatedAt)+'</small></button>';}).join(''):'<div class="empty">No chats yet. Open the directory and choose Chat & Earn on a member.</div>';box.querySelectorAll('[data-open-chat]').forEach(function(b){b.onclick=function(){activeChat=directory.find(function(m){return m.id===b.dataset.openChat;})||null;P.querySelector('#dwChatTitle').textContent=activeChat?activeChat.name:'My chats';pullChats();};});return;}var r=await WW.api('/connect/chats/'+encodeURIComponent(activeChat.id));box.innerHTML=r.messages.length?r.messages.map(function(m){return '<div class="msg'+(m.me?' me':'')+'"><span class="mav">'+esc((m.name||'M').slice(0,2).toUpperCase())+'</span><div><b>'+esc(m.name||'Member')+'</b><p>'+esc(m.text)+'</p><small>'+WW.ago(m.createdAt)+'</small></div></div>';}).join(''):'<div class="empty">Say hello to '+esc(activeChat.name)+'.</div>';}catch(e){P.querySelector('#dwChatList').innerHTML='<div class="empty">'+esc(e.message)+'</div>';}}
-    P.querySelector('#dwChatForm').onsubmit=async function(e){e.preventDefault();var inp=P.querySelector('#dwChatInput'),v=inp.value.trim();if(!v)return;if(!unlocked){await unlockConnect();return;}if(!activeChat){WW.toast('Choose a member','Open a conversation from the directory first.','users','#f97316');return;}try{await WW.api('/connect/chats/'+encodeURIComponent(activeChat.id),{body:{text:v}});inp.value='';await pullChats();}catch(err){WW.toast('Message not sent',err.message,'circle-x','#ef4444');}};
-    try{var hasAccess=await loadConnectDirectory();if(!hasAccess){showConnectPaywall();unlockConnect();}}catch(e){membersEl.innerHTML='<div class="empty">Could not load Connect & Earn: '+esc(e.message)+'</div>';}
-    WW.api('/connect/presence',{method:'POST',body:{}}).catch(function(){});every(function(){if(!document.hidden)WW.api('/connect/presence',{method:'POST',body:{}}).catch(function(){});},60000);
+    render();
   }
 
   /* ======================= Walk & Earn: step tracker ======================= */
@@ -184,7 +192,7 @@
     }; });
   }
 
-  /* ======================= Instant Loans: per-amount STK unlock + repayment planner ======================= */
+  /* ======================= Instant Loans: amount grid + repayment planner ======================= */
   var TIERS = [
     { name: 'Starter', from: 5000, to: 5000, color: '#1f8f70', bg: '#e8f7f1' },
     { name: 'Growth', from: 6000, to: 10000, color: '#f97316', bg: '#fff1e6' },
@@ -192,20 +200,73 @@
     { name: 'Gold', from: 21000, to: 30000, color: '#ca8a04', bg: '#fef7e0' },
   ];
   function tierOf(a){ return TIERS.find(function(t){ return a >= t.from && a <= t.to; }) || TIERS[0]; }
-  function plan(A, ratePct, n, fees){ var r=ratePct/100/12,pay=r?A*r/(1-Math.pow(1+r,-n)):A/n,total=pay*n+(fees||0);return {pay:pay,total:total,cost:total-A,r:r}; }
-  function loans(c,P){
-    var RATE=14,MONTHS=6,amounts=[];for(var a=5000;a<=30000;a+=1000)amounts.push(a);
-    P.innerHTML='<section class="ln-head"><span class="ln-ic"><i data-lucide="hand-coins"></i></span><div><div class="eyebrow">Money</div><h1>Loans</h1><p>Choose a loan amount. Each amount has its own activation payment equal to 10% of the selected amount. Payment unlocks that amount only; admin approval is still required.</p></div></section>'+
-      '<section class="ln-card"><div class="ln-card-top"><span><i data-lucide="sparkles"></i> WealthWay loan planner</span></div><small>Loan amounts up to</small><b>KES 30,000</b><p>Activation fee: 10% of the selected loan amount.</p><div class="ln-card-foot"><span>Admin approval required</span><button id="lnJump"><i data-lucide="arrow-down"></i> Choose an amount</button></div></section>'+
-      '<div class="sec sm" id="lnGridTop"><h3><i data-lucide="layout-grid"></i> Choose your amount</h3><span>10% activation · '+MONTHS+' months plan</span></div><section class="ln-grid">'+amounts.map(function(a){var t=tierOf(a),p=plan(a,RATE,MONTHS,0),fee=Math.round(a*.10),fill=Math.round((a-5000)/25000*100);return '<article class="ln-amt-card" style="--c:'+t.color+';--bg:'+t.bg+'"><div class="la-top"><em>'+t.name+'</em><i data-lucide="lock"></i></div><small>Loan amount</small><b>KES '+WW.kes0(a)+'</b><span class="la-bar"><i style="width:'+Math.max(6,fill)+'%"></i></span><small>Activation fee (10%)</small><strong class="la-fee">KES '+WW.kes0(fee)+'</strong><small>Est. KES '+WW.kes0(Math.round(p.pay))+'/month</small><button class="la-unlock" data-unlock="'+a+'">🔒 Unlock with M-Pesa</button><button class="la-plan" data-plan="'+a+'">View repayment plan</button></article>';}).join('')+'</section><section class="panel" id="loanApplyPanel"><h3>My loan applications</h3><div id="loanRequests">Loading…</div></section>';
-    done();var phone='';var unlockedAmounts=[];
-    async function refresh(){var s=await WW.api('/loans');unlockedAmounts=s.unlockedAmounts||[];P.querySelectorAll('[data-unlock]').forEach(function(b){var a=Number(b.dataset.unlock),ok=unlockedAmounts.indexOf(a)>=0;b.textContent=ok?'✓ Unlocked':'🔒 Pay KES '+WW.kes0(Math.round(a*.1))+' to unlock';b.classList.toggle('is-unlocked',ok);});var box=P.querySelector('#loanRequests');box.innerHTML=s.requests&&s.requests.length?s.requests.map(function(x){return '<div class="act-row"><div><b>KES '+WW.kes0(x.amount)+'</b><small>'+x.months+' months · '+esc(x.purpose)+'</small></div><span class="pill-s '+esc(x.status)+'">'+esc(x.status)+'</span></div>';}).join(''):'<p class="f-note">No loan applications yet. Unlock an amount to apply.</p>';}
-    async function unlock(amount,btn){if(unlockedAmounts.indexOf(amount)>=0){openApply(amount);return;}phone=prompt('Enter the M-Pesa number for the KES '+WW.kes0(Math.round(amount*.1))+' activation payment:');if(!phone)return;btn.disabled=true;try{var s=await WW.api('/payments/start',{body:{kind:'loan',loanAmount:amount,phone:phone}});if(s.unlocked){await refresh();openApply(amount);return;}WW.toast('STK Push sent',s.displayText||'Check your phone and enter your M-Pesa PIN.','smartphone','#f97316');for(var i=0;i<24;i++){await new Promise(function(r){setTimeout(r,5000);});var st=await WW.api('/payments/'+encodeURIComponent(s.reference));if(st.status==='success'){WW.toast('Loan amount unlocked','KES '+WW.kes0(amount)+' is now unlocked.','check','#1f8f70');await refresh();openApply(amount);return;}if(st.status==='failed')throw new Error(st.failureReason||'Payment failed.');}WW.toast('Payment pending','Wait for M-Pesa confirmation, then refresh this page.','clock','#f97316');}catch(e){WW.toast('Unlock failed',e.message,'circle-x','#ef4444');}finally{btn.disabled=false;}}
-    function openApply(amount){WW.sheet({eyebrow:'Loan application',title:'KES '+WW.kes0(amount)+' loan',icon:'hand-coins',color:'#1f8f70',html:'<p class="f-note">This amount is unlocked. Submit your request for admin review.</p><label class="f-lbl">Repayment period</label><select class="inp" id="loanMonths"><option value="3">3 months</option><option value="6" selected>6 months</option><option value="9">9 months</option><option value="12">12 months</option><option value="18">18 months</option><option value="24">24 months</option></select><label class="f-lbl">Purpose of the loan</label><textarea class="inp" id="loanPurpose" rows="3" placeholder="Briefly explain why you need the loan"></textarea><button class="btn-primary" id="loanRequestBtn">Submit loan request</button><div class="form-msg" id="loanRequestMsg"></div>',onMount:function(b){b.querySelector('#loanRequestBtn').onclick=async function(){var btn=this,msg=b.querySelector('#loanRequestMsg');btn.disabled=true;try{await WW.api('/loans/request',{body:{amount:amount,months:b.querySelector('#loanMonths').value,purpose:b.querySelector('#loanPurpose').value}});msg.textContent='Your request has been sent to the admin for approval.';WW.closeSheet();await refresh();}catch(e){msg.textContent=e.message;btn.disabled=false;}};}});}
-    P.querySelector('.ln-grid').addEventListener('click',function(e){var u=e.target.closest('[data-unlock]'),p=e.target.closest('[data-plan]');if(u)unlock(Number(u.dataset.unlock),u);if(p)openPlan(Number(p.dataset.plan));});
-    P.querySelector('#lnJump').onclick=function(){P.querySelector('#lnGridTop').scrollIntoView({behavior:'smooth',block:'start'});};
-    function openPlan(A){var t=tierOf(A),fee=Math.round(A*.1);WW.sheet({eyebrow:t.name+' · repayment plan',title:'KES '+WW.kes0(A)+' loan',icon:'calculator',color:t.color,html:'<p class="f-note">Activation fee (10%): <b>KES '+WW.kes0(fee)+'</b>. This is the payment required to unlock this amount in the sandbox test flow.</p><div class="row-2"><div><label class="f-lbl">Interest per year (%)</label><input class="inp" id="pr" type="number" value="'+RATE+'" step="0.1"></div><div><label class="f-lbl">Months</label><input class="inp" id="pm" type="number" value="'+MONTHS+'" min="1" max="60"></div></div><div class="calc-out" id="pout"></div><h5 class="sh-group">Month by month</h5><div id="prows"></div>',onMount:function(b){function calc(){var r=+b.querySelector('#pr').value||0,n=Math.max(1,Math.min(60,Math.round(+b.querySelector('#pm').value||1))),p=plan(A,r,n,0);b.querySelector('#pout').innerHTML='<div class="big"><small>Monthly payment</small><b>KES '+WW.kes(p.pay)+'</b></div><div><small>Total repay</small><b>KES '+WW.kes(p.total)+'</b></div><div><small>Activation fee</small><b>KES '+WW.kes0(fee)+'</b></div>';var bal=A,rows='';for(var i=1;i<=n;i++){var it=bal*p.r,pr=p.pay-it;bal=Math.max(0,bal-pr);rows+='<div class="act-row"><span class="rank">'+i+'</span><div><b>KES '+WW.kes(p.pay)+'</b><small>Interest '+WW.kes(it)+' · Principal '+WW.kes(pr)+'</small></div><span class="ar-amt">Left '+WW.kes0(Math.round(bal))+'</span></div>'; }b.querySelector('#prows').innerHTML=rows;}b.querySelectorAll('input').forEach(function(x){x.oninput=calc;});calc();}});}
-    refresh().catch(function(e){P.querySelector('#loanRequests').textContent=e.message;});
+  function plan(A, ratePct, n, fees){
+    var r = ratePct / 100 / 12, pay = r ? A * r / (1 - Math.pow(1 + r, -n)) : A / n, total = pay * n + (fees || 0);
+    return { pay: pay, total: total, cost: total - A, r: r };
+  }
+  function loans(c, P){
+    var RATE = 14, MONTHS = 6, amounts = [];
+    for (var a = 5000; a <= 30000; a += 1000) amounts.push(a);
+    P.innerHTML =
+      '<section class="ln-head"><span class="ln-ic"><i data-lucide="hand-coins"></i></span><div><div class="eyebrow">Money</div><h1>Loans</h1>' +
+        '<p>Pick an amount from KES 5,000 to 30,000 and see exactly what it would cost to repay, month by month, before you borrow from any lender.</p></div></section>' +
+      '<section class="ln-card"><div class="ln-card-top"><span><i data-lucide="sparkles"></i> WealthWay loan planner</span><span class="ln-chip"></span></div>' +
+        '<small>Plan loans of up to</small><b>KES 30,000</b><p>Compare repayments across ' + amounts.length + ' amounts at a typical ' + RATE + '% yearly rate.</p>' +
+        '<div class="ln-card-foot"><span>Free to use</span><button id="lnJump"><i data-lucide="arrow-down"></i> Choose an amount</button></div></section>' +
+      '<section class="ln-info">' + [
+        ['mouse-pointer-click', '#1f8f70', 'Pick an amount', 'Tap any card below to open its repayment plan.'],
+        ['calculator', '#f97316', 'See the true cost', 'Monthly payment, total repaid and interest in one view.'],
+        ['scale', '#4f46e5', 'Compare lenders', 'Change the rate and months to match any offer you get.'],
+        ['shield-check', '#ca8a04', 'Borrow safely', 'Licensed lenders never ask for a fee before you get a loan.'],
+      ].map(function(x){ return '<div><span style="--c:' + x[1] + '"><i data-lucide="' + x[0] + '"></i></span><b>' + x[2] + '</b><small>' + x[3] + '</small></div>'; }).join('') + '</section>' +
+      '<div class="sec sm" id="lnGridTop"><h3><i data-lucide="layout-grid"></i> Choose your amount</h3><span>Est. at ' + RATE + '% · ' + MONTHS + ' months</span></div>' +
+      '<section class="ln-grid">' + amounts.map(function(a){
+        var t = tierOf(a), p = plan(a, RATE, MONTHS, 0), fill = Math.round((a - 5000) / 25000 * 100);
+        return '<button class="ln-amt" data-amt="' + a + '" style="--c:' + t.color + ';--bg:' + t.bg + '"><div class="la-top"><em>' + t.name + '</em><i data-lucide="calculator"></i></div>' +
+          '<small>Loan</small><b>KES ' + WW.kes0(a) + '</b><span class="la-bar"><i style="width:' + Math.max(6, fill) + '%"></i></span>' +
+          '<small>About KES ' + WW.kes0(Math.round(p.pay)) + '/month</small><span class="la-btn"><i data-lucide="file-text"></i> Repayment plan</span></button>';
+      }).join('') + '</section>' +
+      '';
+    var gate = document.createElement('section'); gate.className = 'panel'; gate.id = 'loanGate'; gate.innerHTML = '<h3><i data-lucide="lock"></i> Loan access</h3><p>Pay a one-time KES 100 activation fee to unlock loan requests. Every request is reviewed and approved by the WealthWay admin before it can proceed.</p><label class="f-lbl">M-Pesa phone number</label><input class="inp" id="loanPhone" placeholder="07XX XXX XXX"><button class="btn-primary" id="loanUnlock">Pay KES 100 to unlock loans</button><div class="form-msg" id="loanMsg"></div><div id="loanApply"></div>';
+    P.insertBefore(gate, P.firstChild.nextSibling); done();
+    (async function(){
+      var msg = gate.querySelector('#loanMsg'), apply = gate.querySelector('#loanApply');
+      async function refresh(){
+        var state = await WW.api('/loans');
+        if (state.unlocked) {
+          gate.querySelector('#loanUnlock').hidden = true; gate.querySelector('#loanPhone').hidden = true;
+          apply.innerHTML = '<h3>Request a loan</h3><p class="f-note">Your request will remain pending until an admin reviews it. Approval does not mean money has already been disbursed.</p><label class="f-lbl">Loan amount (KES)</label><select class="inp" id="loanAmount">' + amounts.map(function(a){ return '<option value="'+a+'">KES '+WW.kes0(a)+'</option>'; }).join('') + '</select><label class="f-lbl">Repayment period</label><select class="inp" id="loanMonths"><option value="3">3 months</option><option value="6" selected>6 months</option><option value="9">9 months</option><option value="12">12 months</option><option value="18">18 months</option><option value="24">24 months</option></select><label class="f-lbl">Purpose of the loan</label><textarea class="inp" id="loanPurpose" rows="3" placeholder="Briefly explain why you need the loan"></textarea><button class="btn-primary" id="loanRequestBtn">Submit loan request</button><div class="form-msg" id="loanRequestMsg"></div><h3 style="margin-top:20px">My loan requests</h3>' + (state.requests.length ? state.requests.map(function(x){ return '<div class="act-row"><div><b>KES '+WW.kes0(x.amount)+'</b><small>'+x.months+' months · '+esc(x.purpose)+'</small></div><span class="pill-s '+x.status+'">'+x.status+'</span></div>'; }).join('') : '<p class="f-note">You have not submitted a loan request yet.</p>');
+          var rb = apply.querySelector('#loanRequestBtn'); rb.onclick = async function(){ var rm=apply.querySelector('#loanRequestMsg'); rb.disabled=true; try { await WW.api('/loans/request',{body:{amount:apply.querySelector('#loanAmount').value,months:apply.querySelector('#loanMonths').value,purpose:apply.querySelector('#loanPurpose').value}}); rm.textContent='Your request has been sent to the admin for approval.'; await refresh(); } catch(e){rm.textContent=e.message; rb.disabled=false;} };
+        }
+      }
+      gate.querySelector('#loanUnlock').onclick = async function(){ var b=this; b.disabled=true; msg.textContent='Sending M-Pesa prompt…'; try { var start=await WW.api('/payments/start',{body:{kind:'loan',phone:gate.querySelector('#loanPhone').value}}); if(start.unlocked){await refresh();return;} msg.textContent=start.displayText || 'Check your phone and approve the KES 100 payment.'; for(var i=0;i<24;i++){ await new Promise(function(r){setTimeout(r,5000);}); var st=await WW.api('/payments/'+encodeURIComponent(start.reference)); if(st.status==='success'){msg.textContent='Payment confirmed. Loan access unlocked.'; await refresh(); return;} if(st.status==='failed') throw new Error(st.failureReason || 'Payment failed.'); } msg.textContent='Payment is still pending. Use the payment status check later or refresh this page.'; } catch(e){msg.textContent=e.message;} finally{b.disabled=false;} };
+      try{await refresh();}catch(e){msg.textContent=e.message;}
+    })();
+    document.getElementById('lnJump').onclick = function(){ document.getElementById('lnGridTop').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+    P.querySelector('.ln-grid').onclick = function(e){ var b = e.target.closest('[data-amt]'); if (b) openPlan(+b.dataset.amt); };
+
+    function openPlan(A){
+      var t = tierOf(A);
+      WW.sheet({ eyebrow: t.name + ' · repayment plan', title: 'KES ' + WW.kes0(A) + ' loan', icon: 'calculator', color: t.color,
+        html: '<div class="row-2"><div><label class="f-lbl" style="margin-top:0">Interest per year (%)</label><input class="inp" id="pr" type="number" value="' + RATE + '" step="0.1"></div>' +
+          '<div><label class="f-lbl" style="margin-top:0">Months</label><input class="inp" id="pm" type="number" value="' + MONTHS + '" min="1" max="60"></div></div>' +
+          '<label class="f-lbl">One-off fees taken from the loan (KES)</label><input class="inp" id="pf" type="number" value="0" min="0">' +
+          '<div class="calc-out" id="pout"></div><h5 class="sh-group">Month by month</h5><div id="prows"></div>',
+        onMount: function(b){
+          function calc(){
+            var r = +b.querySelector('#pr').value || 0, n = Math.max(1, Math.min(60, Math.round(+b.querySelector('#pm').value || 1))), F = +b.querySelector('#pf').value || 0;
+            var p = plan(A, r, n, F);
+            b.querySelector('#pout').innerHTML = '<div class="big" style="background:linear-gradient(120deg,' + t.color + ',#0a0a0a)"><small>Monthly payment</small><b>KES ' + WW.kes(p.pay) + '</b></div>' +
+              '<div><small>Total you repay</small><b>KES ' + WW.kes(p.total) + '</b></div><div><small>Cost of the loan</small><b>KES ' + WW.kes(p.cost) + '</b></div>' +
+              '<p class="f-note">You receive <b>KES ' + WW.kes0(Math.max(0, A - F)) + '</b> and repay <b>KES ' + WW.kes0(Math.round(p.total)) + '</b> over ' + n + ' month' + (n === 1 ? '' : 's') + '.</p>';
+            var bal = A, rows = '';
+            for (var i = 1; i <= n; i++) { var int = bal * p.r, prin = p.pay - int; bal = Math.max(0, bal - prin);
+              rows += '<div class="act-row"><span class="rank">' + i + '</span><div><b>KES ' + WW.kes(p.pay) + '</b><small>Interest ' + WW.kes(int) + ' · Principal ' + WW.kes(prin) + '</small></div><span class="ar-amt">Left ' + WW.kes0(Math.round(bal)) + '</span></div>'; }
+            b.querySelector('#prows').innerHTML = rows;
+          }
+          b.querySelectorAll('input').forEach(function(i){ i.oninput = calc; }); calc();
+        } });
+    }
   }
 
   /* ======================= Y99: Swahili lessons ======================= */

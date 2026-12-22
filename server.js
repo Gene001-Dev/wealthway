@@ -180,9 +180,7 @@ app.post('/api/me/password', auth, async (req, res) => {
 });
 
 /* ---------------- M-Pesa Daraja (STK Push) activation, task unlock and loan lock payments ---------------- */
-const PAYMENT_FEE_KES = 100; // registration/task legacy fee; Connect and loan fees are calculated per request
-const CONNECT_FEE_KES = 500;
-const loanActivationFee = (amount) => Math.round(Number(amount) * 0.10);
+const PAYMENT_FEE_KES = 100;
 const MPESA = {
   env: () => (String(process.env.MPESA_ENV || 'sandbox').toLowerCase() === 'production' ? 'production' : 'sandbox'),
   base: () => (MPESA.env() === 'production' ? 'https://api.safaricom.co.ke' : 'https://sandbox.safaricom.co.ke'),
@@ -253,7 +251,7 @@ function paymentFor(ref) { return (D().payments || []).find((p) => p.reference =
 function grantPayment(payment, info) {
   if (!payment || payment.status === 'success') return false;
   const d = info || {};
-  if (d.amount !== undefined && Number(d.amount) !== Number(payment.amount)) { payment.status = 'failed'; payment.failureReason = 'Amount paid does not match KES ' + payment.amount + '.'; db.save(); return false; }
+  if (d.amount !== undefined && Number(d.amount) !== Number(payment.amount || PAYMENT_FEE_KES)) { payment.status = 'failed'; payment.failureReason = 'Amount paid does not match KES ' + Number(payment.amount || PAYMENT_FEE_KES) + '.'; db.save(); return false; }
   payment.status = 'success'; payment.paidAt = db.now(); payment.channel = 'm-pesa'; payment.receipt = d.receipt || payment.receipt || '';
   const u = D().users.find((x) => x.id === payment.userId);
   if (u) {
@@ -266,13 +264,12 @@ function grantPayment(payment, info) {
       notify(u.id, 'Task unlocked', 'Your KES 100 payment was confirmed. You can now complete this task.', 'badge-check');
     } else if (payment.kind === 'loan') {
       D().loanAccess = D().loanAccess || [];
-      const loanAmount = Number(payment.loanAmount || payment.itemId || 0);
-      if (loanAmount && !D().loanAccess.some((x) => x.userId === u.id && Number(x.amount) === loanAmount)) D().loanAccess.push({ userId: u.id, amount: loanAmount, fee: payment.amount, paidAt: db.now(), paymentRef: payment.reference });
-      notify(u.id, 'Loan amount unlocked', `Your KES ${loanAmount.toLocaleString('en-KE')} loan amount is unlocked. Your application still requires admin review.`, 'badge-check');
-    } else if (payment.kind === 'connect') {
+      if (!D().loanAccess.some((x) => x.userId === u.id)) D().loanAccess.push({ userId: u.id, paidAt: db.now(), paymentRef: payment.reference });
+      notify(u.id, 'Loan access activated', 'Your KES 100 loan activation payment was confirmed. You can now submit a loan request for admin review.', 'badge-check');
+    } else if (payment.kind === 'connect_student') {
       D().connectAccess = D().connectAccess || [];
-      if (!D().connectAccess.some((x) => x.userId === u.id)) D().connectAccess.push({ userId: u.id, paidAt: db.now(), paymentRef: payment.reference });
-      notify(u.id, 'Connect & Earn unlocked', 'Your KES 500 community access payment was confirmed.', 'users');
+      if (!D().connectAccess.some((x) => x.userId === u.id && x.studentId === payment.itemId)) D().connectAccess.push({ userId: u.id, studentId: payment.itemId, studentName: payment.itemName, paidAt: db.now(), paymentRef: payment.reference });
+      notify(u.id, 'Student unlocked', 'Your KES 200 payment for ' + payment.itemName + ' was confirmed. You can now start this session.', 'badge-check');
     }
   }
   db.save(); return true;
@@ -289,39 +286,37 @@ async function verifyPayment(payment) {
   else if (now - new Date(payment.createdAt).getTime() > 5 * 60e3) { payment.status = 'failed'; payment.failureReason = 'No response from M-Pesa. Please try again.'; db.save(); }
   return payment;
 }
-app.post('/api/payments/start', auth, limit(8, 60e3), async (req, res) => {
+app.post('/api/payments/start', auth, limit(5, 60e3), async (req, res) => {
   let paymentRecord = null;
   try {
     const b = req.body || {}, kind = String(b.kind || '');
-    if (!['registration', 'task', 'loan', 'connect'].includes(kind)) return bad(res, 'Unknown payment type.');
+    if (!['registration', 'task', 'loan', 'connect_student'].includes(kind)) return bad(res, 'Unknown payment type.');
     mpesaConfigured();
     if (kind === 'registration' && (req.user.isAdmin || req.user.activated !== false)) return bad(res, 'Your account is already activated.');
-    if ((kind === 'loan' || kind === 'connect') && req.user.activated === false) return bad(res, 'Activate your account before using this feature.', 403);
-    let item = null, loanAmount = null, amount = PAYMENT_FEE_KES;
+    if (kind === 'loan' && req.user.activated === false) return bad(res, 'Activate your account before using loans.', 403);
+    let item = null;
+    let itemId = null, itemName = '';
+    if (kind === 'connect_student') {
+      if (req.user.activated === false) return bad(res, 'Activate your account before using Connect and Earn.', 403);
+      itemId = String(b.itemId || '').trim().slice(0, 40);
+      itemName = String(b.itemName || '').trim().slice(0, 80);
+      if (!/^[0-9]{1,3}$/.test(itemId) || !itemName) return bad(res, 'Choose a valid student.');
+      if ((D().connectAccess || []).some((x) => x.userId === req.user.id && x.studentId === itemId)) return res.json({ alreadyPaid: true, unlocked: true });
+    }
     if (kind === 'task') {
       if (req.user.activated === false) return bad(res, 'Activate your account before unlocking tasks.', 403);
       item = Object.keys(ITEMS).map((key) => liveItem(key, String(b.itemId || ''))).find(Boolean);
       if (!item) return bad(res, 'Task not found.', 404);
       if ((D().taskAccess || []).some((x) => x.userId === req.user.id && x.itemId === item.id)) return res.json({ alreadyPaid: true, unlocked: true });
     }
-    if (kind === 'loan') {
-      loanAmount = Math.round(Number(b.loanAmount));
-      if (!Number.isFinite(loanAmount) || loanAmount < 5000 || loanAmount > 30000 || loanAmount % 1000) return bad(res, 'Choose a valid loan amount from KES 5,000 to KES 30,000.');
-      if ((D().loanAccess || []).some((x) => x.userId === req.user.id && Number(x.amount) === loanAmount)) return res.json({ alreadyPaid: true, unlocked: true, loanAmount });
-      amount = loanActivationFee(loanAmount);
-    }
-    if (kind === 'connect') {
-      if ((D().connectAccess || []).some((x) => x.userId === req.user.id)) return res.json({ alreadyPaid: true, unlocked: true });
-      amount = CONNECT_FEE_KES;
-    }
+    if (kind === 'loan' && (D().loanAccess || []).some((x) => x.userId === req.user.id)) return res.json({ alreadyPaid: true, unlocked: true });
+    const amount = kind === 'connect_student' ? 200 : PAYMENT_FEE_KES;
     const phone = normPhone(b.phone || req.user.phone);
     if (!phone) return bad(res, 'Enter a valid Kenyan M-Pesa number.');
-    const itemId = item ? item.id : (kind === 'loan' ? String(loanAmount) : null);
-    const recent = (D().payments || []).find((x) => x.userId === req.user.id && x.kind === kind && x.itemId === itemId && ['initiating','pending','QUEUED'].includes(x.status) && Date.now() - new Date(x.createdAt).getTime() < 4 * 60 * 1000);
-    if (recent) return res.json({ reference: recent.reference, status: recent.status, displayText: 'A payment request is already pending. Check your phone.', amount: recent.amount });
+    const recent = (D().payments || []).find((x) => x.userId === req.user.id && x.kind === kind && x.itemId === (item ? item.id : (kind === 'connect_student' ? itemId : null)) && ['initiating','pending','QUEUED'].includes(x.status) && Date.now() - new Date(x.createdAt).getTime() < 4 * 60 * 1000);
+    if (recent) return res.json({ reference: recent.reference, status: recent.status, displayText: 'A payment request is already pending. Check your phone.', amount });
     const reference = 'WW' + Date.now().toString(36).toUpperCase() + crypto.randomBytes(6).toString('hex').toUpperCase();
-    const itemName = item ? (item.name || item.title) : kind === 'loan' ? `KES ${loanAmount} loan activation (10%)` : kind === 'connect' ? 'Connect & Earn lifetime access' : 'Account activation';
-    const payment = { id: db.newId(), reference, userId: req.user.id, kind, itemId, loanAmount, itemName, amount, currency: 'KES', status: 'initiating', createdAt: db.now() };
+    const payment = { id: db.newId(), reference, userId: req.user.id, kind, itemId: item ? item.id : (kind === 'connect_student' ? itemId : null), itemName: item ? (item.name || item.title) : (kind === 'connect_student' ? itemName : (kind === 'loan' ? 'Loan access activation' : 'Account activation')), amount, currency: 'KES', status: 'initiating', createdAt: db.now() };
     D().payments = D().payments || []; D().payments.push(payment); paymentRecord = payment; db.save();
     const { timestamp, password } = mpesaPassword();
     const r = await mpesaRequest('/mpesa/stkpush/v1/processrequest', {
@@ -329,13 +324,13 @@ app.post('/api/payments/start', auth, limit(8, 60e3), async (req, res) => {
       TransactionType: MPESA.type(), Amount: amount,
       PartyA: phone, PartyB: MPESA.partyB(), PhoneNumber: phone,
       CallBackURL: mpesaCallbackUrl(req),
-      AccountReference: MPESA.accountRef(), TransactionDesc: kind === 'loan' ? 'Loan unlock' : (kind === 'connect' ? 'Connect fee' : 'WealthWay fee'),
+      AccountReference: MPESA.accountRef(), TransactionDesc: kind === 'connect_student' ? 'Student session unlock' : 'WealthWay fee',
     });
     const charge = r.body || {};
     if (!r.ok || String(charge.ResponseCode) !== '0' || !charge.CheckoutRequestID) throw new Error('M-Pesa rejected the request: ' + (charge.errorMessage || charge.ResponseDescription || ('HTTP ' + r.status)));
     payment.checkoutRequestId = charge.CheckoutRequestID; payment.merchantRequestId = charge.MerchantRequestID || ''; payment.phone = phone;
     payment.status = 'pending'; payment.displayText = charge.CustomerMessage || 'STK Push sent. Check your phone and enter your M-Pesa PIN.'; db.save();
-    res.json({ reference, status: payment.status, displayText: payment.displayText, amount, loanAmount, kind });
+    res.json({ reference, status: payment.status, displayText: payment.displayText, amount });
   } catch (e) { if (paymentRecord) { paymentRecord.status = 'failed'; paymentRecord.failureReason = e.message || 'Could not start payment.'; db.save(); } console.error('M-Pesa payment error:', e.message); bad(res, e.message || 'Could not start payment.', 502); }
 });
 app.get('/api/payments/:reference', auth, async (req, res) => {
@@ -363,21 +358,21 @@ app.post('/api/payments/webhook', async (req, res) => {
 
 /* ---------------- loan access and admin-reviewed loan requests ---------------- */
 app.get('/api/loans', auth, (req, res) => {
-  const access = (D().loanAccess || []).filter((x) => x.userId === req.user.id);
+  const access = (D().loanAccess || []).find((x) => x.userId === req.user.id);
   const requests = (D().loanRequests || []).filter((x) => x.userId === req.user.id).sort((a,b) => b.createdAt.localeCompare(a.createdAt));
-  res.json({ unlocked: access.length > 0, unlockedAmounts: access.map((x) => Number(x.amount)), requests });
+  res.json({ unlocked: !!access, requests });
 });
 app.post('/api/loans/request', auth, limit(3, 60 * 60e3), (req, res) => {
+  if (!(D().loanAccess || []).some((x) => x.userId === req.user.id)) return bad(res, 'Pay the KES 100 loan activation fee first.', 402);
   const amount = Math.round(Number((req.body || {}).amount));
   const months = Math.round(Number((req.body || {}).months));
   const purpose = String((req.body || {}).purpose || '').trim().slice(0, 300);
   if (!Number.isFinite(amount) || amount < 5000 || amount > 30000 || amount % 1000) return bad(res, 'Choose a loan amount between KES 5,000 and KES 30,000 in KES 1,000 steps.');
-  if (!(D().loanAccess || []).some((x) => x.userId === req.user.id && Number(x.amount) === amount)) return bad(res, 'Pay the 10% activation fee for this specific loan amount first.', 402);
   if (!Number.isFinite(months) || months < 1 || months > 24) return bad(res, 'Choose a repayment period from 1 to 24 months.');
   if (purpose.length < 5) return bad(res, 'Please describe why you need the loan.');
   D().loanRequests = D().loanRequests || [];
   if (D().loanRequests.some((x) => x.userId === req.user.id && x.status === 'pending')) return bad(res, 'You already have a loan request waiting for admin review.');
-  const loan = { id: db.newId(), userId: req.user.id, amount, activationFee: loanActivationFee(amount), months, purpose, status: 'pending', createdAt: db.now() };
+  const loan = { id: db.newId(), userId: req.user.id, amount, months, purpose, status: 'pending', createdAt: db.now() };
   D().loanRequests.push(loan); notify(req.user.id, 'Loan request submitted', 'Your loan request is waiting for admin approval.', 'clock'); db.save();
   res.json({ ok: true, request: loan });
 });
@@ -508,55 +503,14 @@ app.put('/api/kv/:key', auth, limit(120, 60e3), (req, res) => {
   db.save(); res.json({ ok: true });
 });
 
-/* ---------------- Connect & Earn directory and presence ---------------- */
-app.post('/api/connect/presence', auth, (req, res) => { req.user.lastSeen = db.now(); db.save(); res.json({ ok: true }); });
-app.get('/api/connect/directory', auth, (req, res) => {
-  const access = (D().connectAccess || []).some((x) => x.userId === req.user.id);
-  // Keep the member directory private until the one-time KES 500 Connect payment is verified.
-  const users = access ? D().users.filter((u) => !u.isAdmin && u.status !== 'pending' && !u.blocked) : [];
-  const members = users.filter((u) => u.id !== req.user.id).map((u) => {
-    const hash = String(u.id || '').split('').reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) >>> 0, 7);
-    return { id: u.id, name: u.username, country: u.country || 'Kenya', gender: u.gender || '', online: !!u.lastSeen && Date.now() - new Date(u.lastSeen).getTime() < 5 * 60e3, avatar: '/images/connect/avatar-' + (hash % 4 + 1) + '.jpg', bio: 'WealthWay community member' };
-  });
-  const online = members.filter((m) => m.online).length;
-  const ownEarned = D().ledger.filter((l) => l.userId === req.user.id).reduce((sum, l) => sum + Number(l.amount || 0), 0);
-  const chatCount = new Set((D().community || []).filter((m) => m.userId === req.user.id).map((m) => m.userId)).size;
-  res.json({ members, online, unlocked: access, unlockedCount: access ? members.length : 0, earned: ownEarned, chatCount });
-});
-
-/* ---------------- Connect & Earn private conversations ---------------- */
-function hasConnectAccess(userId) { return (D().connectAccess || []).some((x) => x.userId === userId); }
-function connectAvatar(u) { const hash = String(u.id || '').split('').reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) >>> 0, 7); return '/images/connect/avatar-' + (hash % 4 + 1) + '.jpg'; }
-app.get('/api/connect/chats', auth, (req, res) => {
-  if (!hasConnectAccess(req.user.id)) return bad(res, 'Unlock Connect & Earn with the KES 500 payment first.', 402);
-  const all = D().directMessages || [], byOther = new Map();
-  all.filter((m) => m.fromUserId === req.user.id || m.toUserId === req.user.id).forEach((m) => {
-    const otherId = m.fromUserId === req.user.id ? m.toUserId : m.fromUserId;
-    const prev = byOther.get(otherId); if (!prev || prev.createdAt < m.createdAt) byOther.set(otherId, m);
-  });
-  const chats = Array.from(byOther.entries()).map(([id, m]) => { const u = D().users.find((x) => x.id === id) || {}; return { user: { id, name: u.username || 'Member', avatar: connectAvatar(u) }, lastMessage: m.text, updatedAt: m.createdAt }; }).sort((a,b) => b.updatedAt.localeCompare(a.updatedAt));
-  res.json({ chats });
-});
-app.get('/api/connect/chats/:userId', auth, (req, res) => {
-  if (!hasConnectAccess(req.user.id)) return bad(res, 'Unlock Connect & Earn with the KES 500 payment first.', 402);
-  const other = D().users.find((u) => u.id === req.params.userId && !u.isAdmin && u.status !== 'pending');
-  if (!other) return bad(res, 'Member not found.', 404);
-  const messages = (D().directMessages || []).filter((m) => (m.fromUserId === req.user.id && m.toUserId === other.id) || (m.fromUserId === other.id && m.toUserId === req.user.id)).slice(-100).map((m) => ({ id: m.id, text: m.text, createdAt: m.createdAt, name: (D().users.find((u) => u.id === m.fromUserId) || {}).username || 'Member', me: m.fromUserId === req.user.id }));
-  res.json({ messages });
-});
-app.post('/api/connect/chats/:userId', auth, limit(30, 60e3), (req, res) => {
-  if (!hasConnectAccess(req.user.id)) return bad(res, 'Unlock Connect & Earn with the KES 500 payment first.', 402);
-  const other = D().users.find((u) => u.id === req.params.userId && !u.isAdmin && u.status !== 'pending');
-  if (!other || other.id === req.user.id) return bad(res, 'Member not found.', 404);
-  const text = String((req.body || {}).text || '').trim().slice(0, 500); if (!text) return bad(res, 'Type a message.');
-  D().directMessages = D().directMessages || []; D().directMessages.push({ id: db.newId(), fromUserId: req.user.id, toUserId: other.id, text, createdAt: db.now() });
-  if (D().directMessages.length > 5000) D().directMessages.splice(0, D().directMessages.length - 5000);
-  db.save(); res.json({ ok: true });
+/* ---------------- Connect and Earn: individual student access ---------------- */
+app.get('/api/connect/access', auth, (req, res) => {
+  const rows = (D().connectAccess || []).filter((x) => x.userId === req.user.id);
+  res.json({ unlockedStudentIds: rows.map((x) => String(x.studentId)), count: rows.length });
 });
 
 /* ---------------- community chat (Connect and Earn) ---------------- */
 app.get('/api/community', auth, (req, res) => {
-  if (!(D().connectAccess || []).some((x) => x.userId === req.user.id)) return bad(res, 'Unlock Connect & Earn with the KES 500 payment first.', 402);
   const after = req.query.after || '';
   const all = (D().community = D().community || []);
   const list = (after ? all.filter((m) => m.createdAt > after) : all.slice(-60)).map((m) => {
@@ -566,7 +520,6 @@ app.get('/api/community', auth, (req, res) => {
   res.json({ messages: list, members: D().users.length });
 });
 app.post('/api/community', auth, limit(20, 60e3), (req, res) => {
-  if (!(D().connectAccess || []).some((x) => x.userId === req.user.id)) return bad(res, 'Unlock Connect & Earn with the KES 500 payment first.', 402);
   const text = String((req.body || {}).text || '').trim().slice(0, 500);
   if (text.length < 1) return bad(res, 'Type a message.');
   const all = (D().community = D().community || []);
